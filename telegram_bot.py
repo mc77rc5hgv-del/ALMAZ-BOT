@@ -347,12 +347,20 @@ def save_stats() -> Future[None]:
 
 if __name__ == '__main__':
     # A second process on the SAME persistent volume must never read stale stats or poll.
-    import fcntl
     os.makedirs(STATS_DIR, exist_ok=True)
-    _bot_process_lock = open(os.path.join(STATS_DIR, 'bot-owner.lock'), 'a')
+    _bot_process_lock = open(os.path.join(STATS_DIR, 'bot-owner.lock'), 'a+b')
     try:
-        fcntl.flock(_bot_process_lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
+        if os.name == 'nt':
+            import msvcrt
+
+            _bot_process_lock.seek(0)
+            msvcrt.locking(_bot_process_lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(_bot_process_lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        _bot_process_lock.close()
         raise RuntimeError('На этом volume уже работает владелец бота; второй запуск запрещён') from exc
 
 stats = load_stats()
