@@ -1,0 +1,29 @@
+{
+  "id": "pharmacology",
+  "title": "Фармакология",
+  "emoji": "💊",
+  "course": 2,
+  "ai_mode": "pharmacology",
+  "sections": [
+    {
+      "id": "course",
+      "title": "Курс",
+      "groups": []
+    },
+    {
+      "id": "controls",
+      "title": "Контрольные",
+      "groups": []
+    },
+    {
+      "id": "credit",
+      "title": "Зачёт",
+      "groups": []
+    },
+    {
+      "id": "exam",
+      "title": "Экзамен",
+      "groups": []
+    }
+  ]
+}

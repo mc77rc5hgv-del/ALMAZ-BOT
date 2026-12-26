@@ -1,0 +1,14 @@
+{
+  "id": "latin",
+  "title": "Латинский язык",
+  "emoji": "🏛",
+  "course": 1,
+  "ai_mode": "latin",
+  "sections": [
+    {
+      "id": "latin_credit",
+      "title": "Зачёт",
+      "lessons": []
+    }
+  ]
+}

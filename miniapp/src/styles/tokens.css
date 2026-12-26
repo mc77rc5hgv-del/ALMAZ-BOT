@@ -1,0 +1,294 @@
+/* Design tokens — единственное место, где живут значения цвета/радиуса/отступа/тени.
+   Компоненты и страницы всегда используют var(--...), никогда сырые hex/px. */
+
+:root {
+  /* ---- Base palette (light), см. ТЗ раздел 7 ---- */
+  --background: #F8FAFF;
+  --surface: #FFFFFF;
+  --surface-secondary: #F1F5FF;
+  --surface-elevated: #FFFFFF;
+  --surface-glass: rgb(255 255 255 / 94%);
+
+  --ink: #0B1730;
+  --ink-secondary: #64718A;
+  --ink-inverse: #FFFFFF;
+
+  --navy: #0A1C3A;
+  /* Тот же тёмно-синий, но НЕ инвертируется в тёмной теме ниже — используется как фон/поверхность
+     (градиент ContinueCard, активный чип AI-страницы), а не как текст. var(--navy) для фона
+     некорректен: в тёмной теме этот токен переопределён на светлый серо-голубой (нужен для
+     контраста ТЕКСТА на тёмном фоне — см. TopBar/Profile), и та же переменная как ФОН превращала
+     бы тёмно-синюю карточку в светлую. Бренд-акценты (academy-red и т.п.) ниже по той же причине
+     не инвертируются между темами. */
+  --navy-surface: #071A38;
+  --academy-red: #F04F68;
+  --academic-blue: #396BEE;
+  --muted-teal: #18A9A0;
+  --amber: #D9942B;
+  --brand-cyan: #38C7E8;
+  --brand-violet: #7367F7;
+
+  --border: #DAE5F6;
+  --border-highlight: rgb(160 187 230 / 26%);
+  --success: #159A72;
+  --warning: #D9942B;
+  --danger: #E84560;
+
+  /* Полупрозрачные версии акцентов — подложки предметных карточек/бейджей,
+     не отдельный цвет, а модификатор одного и того же токена (см. §9 ТЗ: "собственный
+     микродизайн предмета, но единые компоненты"). Заданы явным hex+alpha, а не через CSS
+     Relative Color Syntax (rgb(from ...)) — та часть спецификации не гарантированно
+     поддерживается системным WebView внутри Telegram на старых Android-устройствах. */
+  --academy-red-tint: #F04F681A;
+  --academic-blue-tint: #396BEE1A;
+  --muted-teal-tint: #18A9A01A;
+  --amber-tint: #D9942B1A;
+  --success-tint: #159A721A;
+  --navy-tint: #071A3812;
+
+  /* ---- Геометрия / типографика ---- */
+  /* Старые имена — псевдонимы единой шкалы ниже (--radius-icon/-control/-card). */
+  --radius-sm: var(--radius-icon);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+
+  /* Единая шкала (редизайн «полировка»): новые и переработанные экраны берут размеры только
+     отсюда, а не произвольные 9–36px и веса 600–900. */
+  --text-xs: 11px;   /* подписи, бейджи, eyebrow */
+  --text-sm: 13px;   /* вторичный текст, мета */
+  --text-md: 15px;   /* основной текст, заголовки строк */
+  --text-lg: 17px;   /* заголовки секций и карточек */
+  --text-xl: 21px;   /* крупные числа, заголовок карточки-героя */
+  --text-2xl: 28px;  /* заголовок экрана */
+
+  --weight-medium: 600;
+  --weight-semibold: 700;
+  --weight-bold: 800;
+
+  --radius-card: 20px;    /* любая карточка и плитка */
+  --radius-control: 14px; /* поля ввода, кнопки, вкладки внутри карточек */
+  --radius-icon: 12px;    /* квадратики с иконкой */
+  --pad-card: 16px;       /* внутренний отступ карточки */
+  --gap-list: 10px;       /* между карточками одного списка */
+
+  --shadow-card: 0 1px 2px rgb(18 42 78 / 3%), 0 8px 24px rgb(57 107 238 / 6%);
+  --shadow-pop: 0 18px 42px rgb(57 107 238 / 12%);
+  --shadow-brand: 0 14px 32px rgb(57 107 238 / 18%);
+
+  --surface-nav: rgb(255 255 255 / 97%);
+  --skeleton-shine: rgb(255 255 255 / 35%);
+  --wordmark-gradient: linear-gradient(105deg, var(--academic-blue), var(--brand-violet) 62%, var(--brand-cyan));
+
+  --tap-min: 44px; /* минимальная область нажатия, см. §18 ТЗ */
+
+  /* Реальная высота BottomNav (см. components/BottomNav.module.css) без safe-area:
+     8px паддинг сверху + 44px пункт меню (высота = --tap-min) + 8px паддинг снизу = 60px,
+     плюс небольшой запас. Общий токен, а не два независимых числа в разных файлах — иначе при
+     следующем изменении высоты панели легко поправить только один файл и получить контент,
+     наполовину скрытый под fixed-баром (см. commit message про "экран скачет"/"залипание
+     панели"). */
+  --bottom-nav-height: 82px;
+
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--almaz-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--almaz-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--almaz-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--almaz-safe-right, 0px));
+
+  color-scheme: light;
+}
+
+/* ---- Тёмная тема ----
+   Источник истины — Telegram WebApp.colorScheme (см. lib/telegram.ts), который проставляет
+   атрибут [data-theme] на <html>. prefers-color-scheme — запасной вариант ДО того, как скрипт
+   Telegram успел инициализироваться (первый кадр рендера). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0D192C;
+    --surface: #192A43;
+    --surface-secondary: #223653;
+    --surface-elevated: #1E304C;
+    --surface-glass: rgb(25 42 67 / 94%);
+
+    --ink: #F5F8FF;
+    --ink-secondary: #9BAAC2;
+    --ink-inverse: #111827;
+
+    --navy: #E4ECFF;
+    --border: #354D70;
+    --border-highlight: rgb(143 179 234 / 14%);
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 25%), 0 16px 32px rgb(0 0 0 / 24%);
+    --shadow-pop: 0 22px 46px rgb(0 0 0 / 38%);
+    --shadow-brand: 0 18px 38px rgb(31 84 214 / 28%);
+
+    /* Подложки иконок: 10% на тёмном фоне почти не видны — в тёмной теме плотнее. */
+    --academy-red-tint: #F04F6842;
+    --academic-blue-tint: #5B86F542;
+    --muted-teal-tint: #18A9A042;
+    --amber-tint: #D9942B42;
+    --success-tint: #2BB98A42;
+    --navy-tint: rgb(255 255 255 / 7%);
+    --surface-nav: rgb(24 40 64 / 97%);
+    --skeleton-shine: rgb(255 255 255 / 6%);
+    --wordmark-gradient: linear-gradient(105deg, #8FB0FF, #B9AEFF 62%, #7FE0F5);
+    --subject-physiology-fg: #FFA1B0;
+    --subject-operative-surgery-fg: #80DBD4;
+    --subject-biochemistry-fg: #9CBAFF;
+    --subject-pharmacology-fg: #F1C27E;
+    --subject-biology-fg: #8CD3A8;
+    --subject-physics-fg: #D3A0FF;
+    --subject-chemistry-fg: #8EB6FF;
+    --subject-anatomy-fg: #F58B97;
+    --subject-histology-fg: #CDA5FF;
+    --subject-latin-fg: #DBB18E;
+    --subject-law-fg: #C5A48E;
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #0D192C;
+  --surface: #192A43;
+  --surface-secondary: #223653;
+  --surface-elevated: #1E304C;
+  --surface-glass: rgb(25 42 67 / 94%);
+
+  --ink: #F5F8FF;
+  --ink-secondary: #9BAAC2;
+  --ink-inverse: #111827;
+
+  --navy: #E4ECFF;
+  --border: #354D70;
+  --border-highlight: rgb(143 179 234 / 14%);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 25%), 0 16px 32px rgb(0 0 0 / 24%);
+  --shadow-pop: 0 22px 46px rgb(0 0 0 / 38%);
+  --shadow-brand: 0 18px 38px rgb(31 84 214 / 28%);
+
+  /* Подложки иконок: 10% на тёмном фоне почти не видны — в тёмной теме плотнее. */
+  --academy-red-tint: #F04F6842;
+  --academic-blue-tint: #5B86F542;
+  --muted-teal-tint: #18A9A042;
+  --amber-tint: #D9942B42;
+  --success-tint: #2BB98A42;
+  --navy-tint: rgb(255 255 255 / 7%);
+  --surface-nav: rgb(24 40 64 / 97%);
+  --skeleton-shine: rgb(255 255 255 / 6%);
+  --wordmark-gradient: linear-gradient(105deg, #8FB0FF, #B9AEFF 62%, #7FE0F5);
+  --subject-physiology-fg: #FFA1B0;
+  --subject-operative-surgery-fg: #80DBD4;
+  --subject-biochemistry-fg: #9CBAFF;
+  --subject-pharmacology-fg: #F1C27E;
+  --subject-biology-fg: #8CD3A8;
+  --subject-physics-fg: #D3A0FF;
+  --subject-chemistry-fg: #8EB6FF;
+  --subject-anatomy-fg: #F58B97;
+  --subject-histology-fg: #CDA5FF;
+  --subject-latin-fg: #DBB18E;
+  --subject-law-fg: #C5A48E;
+
+  color-scheme: dark;
+}
+
+/* Предметные акценты — единая точка правки цвета конкретного предмета (§9 ТЗ).
+   Компонент SubjectCard берёт цвет через var(--subject-accent), инлайново проставляя
+   style={{ '--subject-accent': tokens.physiology }} — так каждая карточка красится одним
+   CSS custom property, без дублирования палитры в JS. */
+:root {
+  --subject-physiology: var(--academy-red);
+  --subject-operative-surgery: var(--muted-teal);
+  --subject-biochemistry: var(--academic-blue);
+  --subject-pharmacology: var(--amber);
+  --subject-biology: #287A48;
+  --subject-physics: #913DE0;
+  --subject-chemistry: #2864CC;
+  --subject-anatomy: #C93648;
+  --subject-histology: #7944C6;
+  --subject-latin: #875633;
+  --subject-law: #573B2A;
+
+  /* Цвет предмета для текста, иконок и прогресса: в тёмной теме переопределён светлее. */
+  --subject-physiology-fg: var(--subject-physiology);
+  --subject-operative-surgery-fg: var(--subject-operative-surgery);
+  --subject-biochemistry-fg: var(--subject-biochemistry);
+  --subject-pharmacology-fg: var(--subject-pharmacology);
+  --subject-biology-fg: var(--subject-biology);
+  --subject-physics-fg: var(--subject-physics);
+  --subject-chemistry-fg: var(--subject-chemistry);
+  --subject-anatomy-fg: var(--subject-anatomy);
+  --subject-histology-fg: var(--subject-histology);
+  --subject-latin-fg: var(--subject-latin);
+  --subject-law-fg: var(--subject-law);
+}
+
+/* Наследуемые акценты предмета: кнопки и прогресс сохраняют общую геометрию. */
+.subject-theme { display: contents; }
+.subject-theme[data-subject="physiology"] { --subject-color: var(--subject-physiology); --subject-deep: #B42E44; --subject-tint: #F04F681A; --subject-ink: #B42E44; --subject-dark-ink: #FFA1B0; }
+.subject-theme[data-subject="operative_surgery"] { --subject-color: var(--subject-operative-surgery); --subject-deep: #08766F; --subject-tint: #18A9A01A; --subject-ink: #08766F; --subject-dark-ink: #80DBD4; }
+.subject-theme[data-subject="biochemistry"] { --subject-color: var(--subject-biochemistry); --subject-deep: #264DB3; --subject-tint: #396BEE1A; --subject-ink: #264DB3; --subject-dark-ink: #9CBAFF; }
+.subject-theme[data-subject="pharmacology"] { --subject-color: var(--subject-pharmacology); --subject-deep: #885B15; --subject-tint: #D9942B1A; --subject-ink: #885B15; --subject-dark-ink: #F1C27E; }
+.subject-theme[data-subject="anatomy"] { --subject-color: var(--subject-anatomy); --subject-deep: #9D2335; --subject-tint: #C936481A; --subject-ink: #C93648; --subject-dark-ink: #F58B97; }
+.subject-theme[data-subject="histology"] { --subject-color: var(--subject-histology); --subject-deep: #57318F; --subject-tint: #7944C61A; --subject-ink: #7944C6; --subject-dark-ink: #CDA5FF; }
+.subject-theme[data-subject="chemistry"] { --subject-color: var(--subject-chemistry); --subject-deep: #204D9C; --subject-tint: #2864CC1A; --subject-ink: #2864CC; --subject-dark-ink: #8EB6FF; }
+.subject-theme[data-subject="biology"] { --subject-color: var(--subject-biology); --subject-deep: #205E39; --subject-tint: #287A481A; --subject-ink: #287A48; --subject-dark-ink: #8CD3A8; }
+.subject-theme[data-subject="latin"] { --subject-color: var(--subject-latin); --subject-deep: #654024; --subject-tint: #8756331A; --subject-ink: #875633; --subject-dark-ink: #DBB18E; }
+.subject-theme[data-subject="law"] { --subject-color: var(--subject-law); --subject-deep: #3E2A1E; --subject-tint: #573B2A1A; --subject-ink: #573B2A; --subject-dark-ink: #C5A48E; }
+.subject-theme[data-subject="physics"] { --subject-color: var(--subject-physics); --subject-deep: #702CB2; --subject-tint: #913DE01A; --subject-ink: #913DE0; --subject-dark-ink: #D3A0FF; }
+.subject-theme[data-subject] {
+  --academic-blue: var(--subject-color, #396BEE);
+  --brand-violet: var(--subject-deep, #7367F7);
+  --academic-blue-tint: var(--subject-tint, #396BEE1A);
+  --navy-surface: var(--subject-deep, #071A38);
+}
+/* Подложка иконок внутри предмета: 10% тёмного цвета предмета на тёмной карточке не видна. */
+:root[data-theme="dark"] .subject-theme[data-subject] { --subject-ink: var(--subject-dark-ink); --subject-tint: rgb(255 255 255 / 9%); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .subject-theme[data-subject] { --subject-ink: var(--subject-dark-ink); --subject-tint: rgb(255 255 255 / 9%); }
+}
+
+/* Мягкие предметные поверхности: явные цвета совместимы со старыми WebView. */
+.subject-theme[data-subject="anatomy"] { --subject-page: #FDF8F9; --subject-card: #FBF2F3; --subject-secondary: #F9E9EB; --subject-border: #F2CFD3; --subject-page-dark: #1C1A28; --subject-card-dark: #3D2D3C; --subject-secondary-dark: #473240; --subject-border-dark: #7F5764; }
+.subject-theme[data-subject="histology"] { --subject-page: #FAF8FD; --subject-card: #F6F3FB; --subject-secondary: #F0EAF9; --subject-border: #DFD2F1; --subject-page-dark: #171C31; --subject-card-dark: #313050; --subject-secondary-dark: #373459; --subject-border-dark: #675B8A; }
+.subject-theme[data-subject="chemistry"] { --subject-page: #F7FAFD; --subject-card: #F1F5FC; --subject-secondary: #E7EEF9; --subject-border: #CBDAF3; --subject-page-dark: #121E31; --subject-card-dark: #243451; --subject-secondary-dark: #283A5A; --subject-border-dark: #4F658C; }
+.subject-theme[data-subject="biology"] { --subject-page: #F7FAF9; --subject-card: #F1F6F3; --subject-secondary: #E7F0EB; --subject-border: #CBDFD3; --subject-page-dark: #121F28; --subject-card-dark: #24383C; --subject-secondary-dark: #283F40; --subject-border-dark: #4F6B64; }
+.subject-theme[data-subject="latin"] { --subject-page: #FBF9F8; --subject-card: #F7F4F2; --subject-secondary: #F2ECE9; --subject-border: #E2D6CE; --subject-page-dark: #181C27; --subject-card-dark: #333238; --subject-secondary-dark: #3A383C; --subject-border-dark: #6C605E; }
+.subject-theme[data-subject="law"] { --subject-page: #F9F8F8; --subject-card: #F4F2F1; --subject-secondary: #EDE9E8; --subject-border: #D7D0CC; --subject-page-dark: #151B26; --subject-card-dark: #2B2E37; --subject-secondary-dark: #31323B; --subject-border-dark: #5D585B; }
+.subject-theme[data-subject="physics"] { --subject-page: #FBF8FE; --subject-card: #F8F2FD; --subject-secondary: #F3EAFC; --subject-border: #E5D0F8; --subject-page-dark: #181B32; --subject-card-dark: #342E54; --subject-secondary-dark: #3C335E; --subject-border-dark: #6F5992; }
+.subject-theme[data-subject="physiology"] { --subject-page: #FEF9FA; --subject-card: #FEF4F5; --subject-secondary: #FDECEE; --subject-border: #FBD5DB; --subject-page-dark: #1F1C2A; --subject-card-dark: #443141; --subject-secondary-dark: #4F3746; --subject-border-dark: #8B5E6E; }
+.subject-theme[data-subject="operative_surgery"] { --subject-page: #F7FCFC; --subject-card: #F0F9F9; --subject-secondary: #E6F6F5; --subject-border: #C8EAE8; --subject-page-dark: #11222E; --subject-card-dark: #21404A; --subject-secondary-dark: #244852; --subject-border-dark: #4A797E; }
+.subject-theme[data-subject="biochemistry"] { --subject-page: #F8FAFE; --subject-card: #F2F5FE; --subject-secondary: #E9EFFD; --subject-border: #CFDBFB; --subject-page-dark: #131E34; --subject-card-dark: #263557; --subject-secondary-dark: #2B3C61; --subject-border-dark: #546796; }
+.subject-theme[data-subject="pharmacology"] { --subject-page: #FEFBF8; --subject-card: #FDF8F1; --subject-secondary: #FBF3E8; --subject-border: #F6E5CC; --subject-page-dark: #1E2026; --subject-card-dark: #403C37; --subject-secondary-dark: #4A443B; --subject-border-dark: #84735B; }
+.subject-theme[data-subject] {
+  --surface: var(--subject-card, #FFFFFF);
+  --surface-elevated: var(--subject-card, #FFFFFF);
+  --surface-glass: var(--subject-card, rgb(255 255 255 / 94%));
+  --surface-secondary: var(--subject-secondary, #F1F5FF);
+  --border: var(--subject-border, #DAE5F6);
+  --border-highlight: var(--subject-border, rgb(160 187 230 / 26%));
+}
+:root[data-theme="dark"] .subject-theme[data-subject] {
+  --subject-page: var(--subject-page-dark);
+  --subject-card: var(--subject-card-dark);
+  --subject-secondary: var(--subject-secondary-dark);
+  --subject-border: var(--subject-border-dark);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .subject-theme[data-subject] {
+    --subject-page: var(--subject-page-dark);
+    --subject-card: var(--subject-card-dark);
+    --subject-secondary: var(--subject-secondary-dark);
+    --subject-border: var(--subject-border-dark);
+  }
+}

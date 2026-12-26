@@ -1,0 +1,59 @@
+{
+  "id": "law",
+  "title": "Правоведение",
+  "emoji": "⚖️",
+  "course": 1,
+  "ai_mode": null,
+  "sections": [
+    {
+      "id": "theory",
+      "title": "Теория государства и права",
+      "lessons": []
+    },
+    {
+      "id": "constitutional",
+      "title": "Конституционное право",
+      "lessons": []
+    },
+    {
+      "id": "civil",
+      "title": "Гражданское право",
+      "lessons": []
+    },
+    {
+      "id": "family",
+      "title": "Семейное право",
+      "lessons": []
+    },
+    {
+      "id": "labor",
+      "title": "Трудовое право",
+      "lessons": []
+    },
+    {
+      "id": "administrative",
+      "title": "Административное право",
+      "lessons": []
+    },
+    {
+      "id": "criminal",
+      "title": "Уголовное право",
+      "lessons": []
+    },
+    {
+      "id": "medical",
+      "title": "Медицинское право",
+      "lessons": []
+    },
+    {
+      "id": "international",
+      "title": "Международное право",
+      "lessons": []
+    },
+    {
+      "id": "social_norms",
+      "title": "Социальные нормы",
+      "lessons": []
+    }
+  ]
+}

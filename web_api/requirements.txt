@@ -1,0 +1,2 @@
+# Both services import the same bot and use one tested dependency graph.
+-r ../requirements.txt

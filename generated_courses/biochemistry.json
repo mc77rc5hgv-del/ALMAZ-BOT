@@ -1,0 +1,39 @@
+{
+  "id": "biochemistry",
+  "title": "Биохимия",
+  "emoji": "🧬",
+  "course": 2,
+  "ai_mode": "biochemistry",
+  "sections": [
+    {
+      "id": "guide",
+      "title": "О практикуме и навигация",
+      "groups": []
+    },
+    {
+      "id": "foundations",
+      "title": "Занятия 1–6 · основы",
+      "groups": []
+    },
+    {
+      "id": "metabolism",
+      "title": "Занятия 7–10 · обмен веществ",
+      "groups": []
+    },
+    {
+      "id": "regulation",
+      "title": "Занятия 11–14 · регуляция",
+      "groups": []
+    },
+    {
+      "id": "clinical",
+      "title": "Занятия 15–19 · клиническая биохимия",
+      "groups": []
+    },
+    {
+      "id": "reference",
+      "title": "Приложения и литература",
+      "groups": []
+    }
+  ]
+}
