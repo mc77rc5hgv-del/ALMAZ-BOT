@@ -42,7 +42,8 @@ export function ChemistryTestPage({ groupId, firstId }: { groupId?: string; firs
     enabled: hasSession && Boolean(activeGroup),
   });
   const group = groupQuery.data;
-  const position = offset ?? Math.max(0, group?.items.findIndex((item) => item.id === firstId) ?? 0);
+  const startId = firstId ?? group?.start_item_id;
+  const position = offset ?? Math.max(0, group?.items.findIndex((item) => item.id === startId) ?? 0);
   const questionId = group?.items[position]?.id;
   const questionQuery = useQuery({
     queryKey: questionKey(questionId ?? ""),

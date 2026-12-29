@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchLearningState, fetchSection, fetchSubjectDetail, hasContentSession } from "../lib/api";
 import { ApiError } from "../lib/apiClient";
-import { formatMaterialCount } from "../lib/format";
+import { formatMaterialCount, formatQuestionCount } from "../lib/format";
 import { hapticSelection, useTelegramBackButton } from "../lib/telegram";
 import { PressableCard } from "../components/Card";
 import { Icon } from "../components/Icon";
@@ -77,12 +77,13 @@ export function SectionPage() {
   const section = sectionQuery.data;
 
   if (section.kind === "grouped") {
+    const formatCount = subjectId === "chemistry" && sectionId === "tests" ? formatQuestionCount : formatMaterialCount;
     return (
       <div className="screen">
         <PageHeader
           eyebrow={subjectQuery.data?.title}
           title={sectionRef?.title ?? "Разделы"}
-          meta={sectionRef?.itemCount ? formatMaterialCount(sectionRef.itemCount) : undefined}
+          meta={sectionRef?.itemCount ? formatCount(sectionRef.itemCount) : undefined}
         />
         {!section.groups.length && <StateMessage title="Материалы пока не добавлены" />}
         <div className={styles.list} role="list">
@@ -104,7 +105,7 @@ export function SectionPage() {
               <div className={styles.rowCopy}>
                 <div className={styles.rowTitle}>{group.title}</div>
                 <div className={styles.rowMeta}>
-                  {group.locked ? (group.lockedReason ?? "Доступно по подписке") : formatMaterialCount(group.itemCount)}
+                  {group.locked ? (group.lockedReason ?? "Доступно по подписке") : formatCount(group.itemCount)}
                 </div>
               </div>
               <Icon icon={ChevronRight} size={18} color="var(--ink-secondary)" />

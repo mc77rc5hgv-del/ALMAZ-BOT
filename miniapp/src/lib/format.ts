@@ -12,6 +12,14 @@ export function formatMaterialCount(count: number): string {
   return `${count} ${word}`;
 }
 
+const russianPlural = new Intl.PluralRules("ru");
+
+export function formatQuestionCount(count: number): string {
+  const form = russianPlural.select(count);
+  const word = form === "one" ? "вопрос" : form === "few" ? "вопроса" : "вопросов";
+  return `${count} ${word}`;
+}
+
 /** 1 день, 2 дня, 5 дней, 11 дней. */
 export function formatDayCount(count: number): string {
   const mod100 = Math.abs(count) % 100;

@@ -614,15 +614,17 @@ def get_group_detail(tb, subject_id: str, section_id: str, group_id: str) -> dic
 
     if subject_id == CHEMISTRY_ID:
         if section_id == chemistry_tests.SECTION_ID:
-            group = chemistry_tests.GROUP_BY_ID.get(group_id)
-            if group is None:
-                raise ContentNotFoundError("Блок тестов по химии не найден")
+            entry = chemistry_tests.resolve_group(group_id)
+            if entry is None:
+                raise ContentNotFoundError("Тема тестов по химии не найдена")
+            group, start_index = entry
+            questions = group["questions"]
             return {
-                "id": group_id, "title": group["title"],
+                "id": group["id"], "title": group["title"], "start_item_id": questions[start_index]["id"],
                 "items": [
                     {"id": q["id"], "title": f"Вопрос № {q['number']}", "order": i + 1,
-                     "total": len(group["questions"])}
-                    for i, q in enumerate(group["questions"])
+                     "total": len(questions)}
+                    for i, q in enumerate(questions)
                 ],
             }
         if section_id == CHEMISTRY_TASKS_SECTION_ID:

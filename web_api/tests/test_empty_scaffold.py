@@ -29,13 +29,17 @@ def test_new_student_can_browse_subjects_and_take_chemistry_tests():
             items = get(f"subjects/{subject['id']}/sections/{section['id']}")
             if subject["id"] == "chemistry" and section["id"] == "tests":
                 assert section["item_count"] == 313
-                assert len(items["groups"]) == 17
+                assert [group["item_count"] for group in items["groups"]] == [49, 58, 37, 41, 68, 37, 23]
             else:
                 assert section["item_count"] == 0
                 assert not items.get("items") and not items.get("groups")
 
-    group = get("subjects/chemistry/sections/tests/groups/1-1")
-    assert len(group["items"]) == 20
+    group = get("subjects/chemistry/sections/tests/groups/thermodynamics-kinetics")
+    assert group["title"] == "Термодинамика и кинетика"
+    assert len(group["items"]) == 49 and group["start_item_id"] == "1-1"
+    legacy = get("subjects/chemistry/sections/tests/groups/1-61")
+    assert legacy["id"] == "solutions-ph-buffers" and legacy["start_item_id"] == "1-61"
+    assert legacy["items"][0]["id"] == "1-50"
     material = get("materials/chemistry/tests/1-1")
     assert material["quiz"]["prompt"].startswith("Термодинамическая система")
     assert material["quiz"]["options"] == ["открытой", "закрытой", "изолированной", "гомогенной", "гетерогенной"]
@@ -43,6 +47,8 @@ def test_new_student_can_browse_subjects_and_take_chemistry_tests():
     assert material["quiz"]["gradable"] and "correct_indices" not in material["quiz"]
     assert material["next_id"] == "1-2"
     assert material["media"] == []
+    assert get("materials/chemistry/tests/1-75")["next_id"] == "2-1"
+    assert get("materials/chemistry/tests/3-123")["next_id"] == "3-147"
     illustrated = get("materials/chemistry/tests/3-41")
     assert illustrated["quiz"]["prompt"] == "Какому соединению соответствует структурная формула?"
     image = client.get("/api/v1/materials/chemistry/tests/3-41/media/0", headers=headers)

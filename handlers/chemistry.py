@@ -47,19 +47,20 @@ async def cb_chemistry_tests(callback: CallbackQuery):
     await callback.answer()
     builder = InlineKeyboardBuilder()
     for group in chemistry_tests.GROUPS:
-        builder.button(text=group["title"], callback_data=f"chemtest:g:{group['id']}")
+        builder.button(text=f"{group['title']} · {len(group['questions'])}", callback_data=f"chemtest:g:{group['id']}")
     builder.button(text="‹ Химия", callback_data="menu_chemistry")
-    await tb.safe_edit_text(callback.message, "🧪 Тесты по химии · 2025/2026\n\nВыбери блок вопросов.",
+    await tb.safe_edit_text(callback.message, "🧪 Тесты по химии · 2025/2026\n\nВыбери тему.",
                             reply_markup=builder.adjust(1).as_markup())
 
 
 @router.callback_query(F.data.startswith("chemtest:g:"))
 async def cb_chemistry_tests_group(callback: CallbackQuery):
-    group = chemistry_tests.GROUP_BY_ID.get(callback.data.split(":")[-1])
-    if not group or not isinstance(callback.message, Message):
-        await callback.answer("Блок вопросов не найден.", show_alert=True)
+    entry = chemistry_tests.resolve_group(callback.data.split(":")[-1])
+    if not entry or not isinstance(callback.message, Message):
+        await callback.answer("Тема не найдена.", show_alert=True)
         return
-    question = group["questions"][0]
+    group, start_index = entry
+    question = group["questions"][start_index]
     attempt = ChemistryTestAttempt(group["id"], question["id"])
     chemistry_test_attempts[callback.from_user.id] = attempt
     await callback.answer()

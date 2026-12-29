@@ -26,7 +26,7 @@ async def check():
             "anatomy_root", "histology_menu", "oh:menu", "phys:menu", "dyn_c:1",
             "subscription_menu", "badges:menu", "random_ticket", "physics_test",
             "chemistry_labs", "anatomy_menu", "histology_test_start",
-            "chemtest", "chemtest:g:1-1", "chemtest:q:1-1",
+            "chemtest", "chemtest:g:1-21", "chemtest:g:thermodynamics-kinetics", "chemtest:q:1-1",
         )
         for i, action in enumerate(actions, 2):
             requests.clear()
@@ -38,7 +38,13 @@ async def check():
                 },
             }))
             assert requests, action
-            if action == "chemtest:g:1-1":
+            if action == "chemtest":
+                markup = next(request.reply_markup for request in requests if getattr(request, "reply_markup", None))
+                buttons = [button for row in markup.inline_keyboard for button in row]
+                assert sum(button.callback_data.startswith("chemtest:g:") for button in buttons) == 7
+            if action == "chemtest:g:1-21":
+                assert any("термодинамически открытой системе" in (getattr(request, "text", "") or "") for request in requests)
+            if action == "chemtest:g:thermodynamics-kinetics":
                 assert any("Термодинамическая система" in (getattr(request, "text", "") or "") for request in requests)
                 assert not any(getattr(request, "photo", None) for request in requests)
         assert user["id"] in tb.stats["total_users"]
