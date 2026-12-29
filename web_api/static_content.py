@@ -40,6 +40,7 @@ _biology_access_ok/_chemistry_*_access/_physics_access там), у которо�
 import posixpath
 from html import escape
 
+from services import chemistry_tests
 from .content import ContentNotFoundError
 
 PHYSIOLOGY_ID = "physiology"
@@ -209,6 +210,8 @@ def get_subject_detail(tb, subject_id: str) -> dict:
         )  # +1 за карточку "формулы и алгоритм" на тему -- см. _chemistry_tasks_group_items
         theory_tickets_item_count = sum(len(t.get("questions", [])) for t in tb.CHEMISTRY_THEORY_TICKETS.values())
         summary["sections"] = [
+            {"id": chemistry_tests.SECTION_ID, "title": "Тесты",
+             "item_count": len(chemistry_tests.QUESTIONS), "kind": "grouped"},
             {
                 "id": CHEMISTRY_THEORY_SECTION_ID, "title": "Теория",
                 "item_count": len(tb.CHEMISTRY_THEORY), "kind": "flat",
@@ -371,6 +374,12 @@ def get_section_detail(tb, subject_id: str, section_id: str) -> dict:
         raise ContentNotFoundError(f"раздел {section_id!r} не найден в биологии")
 
     if subject_id == CHEMISTRY_ID:
+        if section_id == chemistry_tests.SECTION_ID:
+            return {
+                "id": section_id, "title": "Тесты", "kind": "grouped",
+                "groups": [{"id": group["id"], "title": group["title"], "item_count": len(group["questions"])}
+                           for group in chemistry_tests.GROUPS],
+            }
         if section_id == CHEMISTRY_THEORY_SECTION_ID:
             keys = list(tb.CHEMISTRY_THEORY.keys())
             total = len(keys)
@@ -604,6 +613,18 @@ def get_group_detail(tb, subject_id: str, section_id: str, group_id: str) -> dic
         }
 
     if subject_id == CHEMISTRY_ID:
+        if section_id == chemistry_tests.SECTION_ID:
+            group = chemistry_tests.GROUP_BY_ID.get(group_id)
+            if group is None:
+                raise ContentNotFoundError("Блок тестов по химии не найден")
+            return {
+                "id": group_id, "title": group["title"],
+                "items": [
+                    {"id": q["id"], "title": f"Вопрос № {q['number']}", "order": i + 1,
+                     "total": len(group["questions"])}
+                    for i, q in enumerate(group["questions"])
+                ],
+            }
         if section_id == CHEMISTRY_TASKS_SECTION_ID:
             topic = tb.CHEMISTRY_TASKS.get(group_id)
             if topic is None:
@@ -1324,6 +1345,25 @@ def _chemistry_practice_tickets_material(practice_tickets: dict, item_id: str) -
 
 
 def _chemistry_material(tb, section_id: str, item_id: str) -> dict:
+    if section_id == chemistry_tests.SECTION_ID:
+        entry = chemistry_tests.QUESTIONS.get(item_id)
+        if entry is None:
+            raise ContentNotFoundError("Вопрос теста по химии не найден")
+        group, index, question = entry
+        questions = group["questions"]
+        figure = question.get("figure")
+        return {
+            "id": item_id, "title": f"Вопрос № {question['number']}",
+            "content_html": "" if question["correct_indices"] else "<p>Ответ в источнике не отмечен.</p>",
+            "sources": [], "order": index + 1, "total": len(questions), "group_id": group["id"],
+            "prev_id": questions[index - 1]["id"] if index else None,
+            "next_id": questions[index + 1]["id"] if index + 1 < len(questions) else None,
+            "media": [{"path": figure, "caption": "Структурная формула к вопросу"}] if figure else [],
+            "quiz": {
+                "prompt": question["question"], "labels": question["labels"], "options": question["options"],
+                "gradable": bool(question["correct_indices"]),
+            },
+        }
     if section_id == CHEMISTRY_THEORY_SECTION_ID:
         return _chemistry_theory_material(tb.CHEMISTRY_THEORY, item_id)
     if section_id == CHEMISTRY_TASKS_SECTION_ID:

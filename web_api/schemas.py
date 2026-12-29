@@ -33,6 +33,7 @@ class QuizAnswerRequest(BaseModel):
 class QuizAnswerResponse(BaseModel):
     correct: bool
     correct_index: int
+    correct_indices: list[int] | None = None
 
 
 class AnatomyExamAnswerRequest(BaseModel):

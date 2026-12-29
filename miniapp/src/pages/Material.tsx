@@ -14,28 +14,36 @@ import { Skeleton } from "../components/Skeleton";
 import { StateMessage } from "../components/StateMessage";
 import { AuthenticatedImage } from "../components/AuthenticatedImage";
 import { TelegramContentGate } from "../components/TelegramContentGate";
+import { ChemistryTestPage } from "./ChemistryTest";
 import styles from "./Material.module.css";
 import testStyles from "./Test.module.css";
 
 export function MaterialPage() {
+  const { subjectId, sectionId, materialId } = useParams();
+  if (subjectId === "chemistry" && sectionId === "tests" && materialId) {
+    return <ChemistryTestPage key={materialId} firstId={materialId} />;
+  }
+  return <LessonPage />;
+}
+
+function LessonPage() {
   const { subjectId = "", sectionId = "", materialId = "1" } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const delivery = useRef({material: "", id: ""});
   const deliveryMaterial = `${subjectId}/${sectionId}/${materialId}`;
-
-  useTelegramBackButton(() => {
-    const material = materialQuery.data;
-    navigate(material?.groupId
-      ? `/subjects/${subjectId}/sections/${sectionId}/groups/${material.groupId}`
-      : `/subjects/${subjectId}/sections/${sectionId}`);
-  });
   const needsTelegramSession = isRealBackedSubject(subjectId) && !hasContentSession();
 
   const materialQuery = useQuery({
     queryKey: ["material", subjectId, sectionId, materialId],
     queryFn: () => fetchMaterial(subjectId, sectionId, materialId),
     enabled: !needsTelegramSession,
+  });
+  useTelegramBackButton(() => {
+    const material = materialQuery.data;
+    navigate(material?.groupId
+      ? `/subjects/${subjectId}/sections/${sectionId}/groups/${material.groupId}`
+      : `/subjects/${subjectId}/sections/${sectionId}`);
   });
   const learningQuery = useQuery({
     queryKey: ["learning"],
@@ -192,7 +200,9 @@ export function MaterialPage() {
   }
 
   function handleNext() {
-    if (!isCompleted) learningMutation.mutate({ flag: "completed", value: true });
+    if (!isCompleted) {
+      learningMutation.mutate({ flag: "completed", value: true });
+    }
     if (isRealContent) {
       if (material.nextId) goTo(material.nextId);
       else goBackToList();
@@ -256,7 +266,7 @@ export function MaterialPage() {
           <div className={testStyles.options} role="radiogroup" aria-label="Варианты ответа">
             {material.quiz.options.map((option, optionIndex) => {
               const isSelected = selectedIndex === optionIndex;
-              const isCorrectOption = answerResult && optionIndex === answerResult.correctIndex;
+              const isCorrectOption = answerResult?.correctIndices.includes(optionIndex);
               const showState = answerResult !== null;
               const cls = [
                 testStyles.option,
@@ -281,7 +291,7 @@ export function MaterialPage() {
             })}
           </div>
           {answerResult && (
-            <p className={styles.quizVerdict} style={{ color: answerResult.correct ? "var(--success)" : "var(--danger)" }}>
+            <p role="status" className={styles.quizVerdict} style={{ color: answerResult.correct ? "var(--success)" : "var(--danger)" }}>
               {answerResult.correct ? "✅ Верно!" : "❌ Неверно."}
             </p>
           )}

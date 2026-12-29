@@ -96,6 +96,13 @@ export interface MaterialMedia {
   caption: string;
 }
 
+export interface MaterialQuiz {
+  options: string[];
+  prompt?: string;
+  labels?: string[];
+  gradable?: boolean;
+}
+
 export interface MaterialDetail extends MaterialRef {
   /** Ровно один из двух источников содержимого реален для конкретного материала:
    * `blocks` — многоблочный конспект (Этап 2, mock-предметы, см. lib/mockData.ts);
@@ -117,7 +124,7 @@ export interface MaterialDetail extends MaterialRef {
    * web_api/content.py::_lesson_to_material) -- options без correctIndex: backend никогда не
    * присылает правильный вариант заранее, тот же принцип, что ANATOMY_LATIN_SESSIONS в боте.
    * Проверка ответа -- через apiClient.checkQuizAnswer(), отдельным запросом ПОСЛЕ выбора. */
-  quiz?: { options: string[] } | null;
+  quiz?: MaterialQuiz | null;
 }
 
 export interface TestQuestion {

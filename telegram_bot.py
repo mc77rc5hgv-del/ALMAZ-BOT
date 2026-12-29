@@ -2637,13 +2637,14 @@ def get_physics_extra_answer_keyboard(q_num: str):
 # ==================== ХИМИЯ (клавиатуры) ====================
 def get_chemistry_menu():
     builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="✅ Тесты", callback_data="chemtest", style="primary"))
     builder.button(text="📚 Теория", callback_data="chemistry_theory", style="primary")
     builder.button(text="📝 Задачи", callback_data="chemistry_tasks", style="primary")
     builder.button(text="🧪 Лабораторные работы", callback_data="chemistry_labs", style="primary")
     builder.button(text="🎫 Билеты", callback_data="chemistry_tickets", style="primary")
     builder.button(text="📄 Все лабораторные работы (файл)", callback_data="download_chemistry_labs")
     builder.button(text="📄 Все задачи (файл)", callback_data="download_chemistry_tasks")
-    builder.adjust(2, 2, 1)
+    builder.adjust(1, 2, 2, 1)
     builder.row(*subject_back_buttons(1))
     return builder.as_markup()
 

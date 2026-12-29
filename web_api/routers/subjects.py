@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlencode
 
-from services import histology_content, histology_exam
+from services import chemistry_tests, histology_content, histology_exam
 from services.miniapp_policy import full_content_access, promo_active, public_launch, require_exam_content, require_subject, subscription_required
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -674,7 +674,7 @@ def _check_chemistry_tickets_access(tb, user_id: int) -> None:
 
 def _annotate_chemistry_section(tb, user_id: int, section: dict) -> dict:
     section_id = section.get("id")
-    if section_id == static_content.CHEMISTRY_TASKS_SECTION_ID:
+    if section_id in (static_content.CHEMISTRY_TASKS_SECTION_ID, chemistry_tests.SECTION_ID):
         reason = _chemistry_locked_reason(tb, user_id)
     elif section_id == static_content.CHEMISTRY_THEORY_TICKETS_SECTION_ID:
         reason = _chemistry_tickets_locked_reason(tb, user_id)
@@ -831,6 +831,8 @@ def get_group(
             if group_id not in tb.CHEMISTRY_TASKS:
                 raise HTTPException(status_code=404, detail=f"тема {group_id!r} не найдена в задачах по химии")
             _check_chemistry_access(tb, user_id)
+        elif section_id == chemistry_tests.SECTION_ID:
+            _check_chemistry_access(tb, user_id)
         elif section_id == static_content.CHEMISTRY_THEORY_TICKETS_SECTION_ID:
             if group_id not in tb.CHEMISTRY_THEORY_TICKETS:
                 raise HTTPException(status_code=404, detail=f"билет {group_id!r} не найден в билетах теории химии")
@@ -876,7 +878,7 @@ def get_material(
         raise _not_found(exc) from exc
 
 
-@router.post("/materials/{subject_id}/{section_id}/{item_id}/answer")
+@router.post("/materials/{subject_id}/{section_id}/{item_id}/answer", response_model_exclude_none=True)
 def answer_quiz(
     subject_id: str,
     section_id: str,
@@ -890,9 +892,20 @@ def answer_quiz(
     check_quiz_answer)."""
     _check_subject_maintenance(tb, subject_id)
     try:
-        result = content.check_quiz_answer(
-            tb.DYNAMIC_COURSES, subject_id, section_id, item_id, body.selected_index,
-        )
+        if subject_id == static_content.CHEMISTRY_ID and section_id == chemistry_tests.SECTION_ID:
+            _check_chemistry_access(tb, user_id)
+            entry = chemistry_tests.QUESTIONS.get(item_id)
+            if entry is None:
+                raise content.ContentNotFoundError("Вопрос теста по химии не найден")
+            question = entry[2]
+            correct = question["correct_indices"]
+            if not correct or not 0 <= body.selected_index < len(question["options"]):
+                raise content.InvalidQuizAnswerError("Вариант ответа не найден")
+            result = {"correct": body.selected_index in correct, "correct_index": correct[0], "correct_indices": correct}
+        else:
+            result = content.check_quiz_answer(
+                tb.DYNAMIC_COURSES, subject_id, section_id, item_id, body.selected_index,
+            )
     except content.ContentNotFoundError as exc:
         raise _not_found(exc) from exc
     except content.InvalidQuizAnswerError as exc:

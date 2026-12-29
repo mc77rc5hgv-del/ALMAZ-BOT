@@ -65,6 +65,7 @@ const subjectSections: Record<string, SubjectDetail["sections"]> = {
     { id: "test_tickets", title: "Тестовые билеты", itemCount: 0, kind: "grouped" },
   ],
   chemistry: [
+    { id: "tests", title: "Тесты", itemCount: 313, kind: "grouped" },
     { id: "theory", title: "Теория", itemCount: 0, kind: "flat" },
     { id: "tasks", title: "Задачи", itemCount: 0, kind: "grouped" },
     { id: "labs", title: "Лабораторные", itemCount: 0, kind: "flat" },

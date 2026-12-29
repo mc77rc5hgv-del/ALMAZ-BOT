@@ -15,11 +15,20 @@ import { TelegramContentGate } from "../components/TelegramContentGate";
 import { LoadMore } from "../components/LoadMore";
 import { MaterialRow } from "../components/MaterialRow";
 import { PageHeader } from "../components/PageHeader";
+import { ChemistryTestPage } from "./ChemistryTest";
 import styles from "./Section.module.css";
 
 const PAGE_SIZE = 50; // порционная отрисовка с автодогрузкой, см. Section.tsx
 
 export function GroupPage() {
+  const { subjectId = "", sectionId = "", groupId = "" } = useParams();
+  if (subjectId === "chemistry" && sectionId === "tests") {
+    return <ChemistryTestPage key={groupId} groupId={groupId} />;
+  }
+  return <MaterialGroupPage />;
+}
+
+function MaterialGroupPage() {
   const { subjectId = "", sectionId = "", groupId = "" } = useParams();
   const navigate = useNavigate();
   useTelegramBackButton(() => navigate(groupQuery.data?.parentId

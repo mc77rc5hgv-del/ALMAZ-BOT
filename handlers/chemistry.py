@@ -10,16 +10,195 @@ telegram_bot как tb — циклическая связь разрешает�
 РАЗДЕЛОВ В WORD-ФАЙЛ") НЕ перенесены — используются в основном другими, неперемещёнными частями
 файла, так что их разумнее оставить на месте и обращаться к ним как tb.*."""
 import os
+from dataclasses import dataclass, field
+from html import escape
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, FSInputFile
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InputMediaPhoto, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import telegram_bot as tb
+from services import chemistry_tests
+from services.telegram_ui import safe_delete_message
 
 router = Router()
 
 CHEMISTRY_LAB_REVIEWS_DIR = os.path.join(tb.IMAGES_DIR, "chemistry", "lab_reviews")
+
+
+@dataclass
+class ChemistryTestAttempt:
+    group_id: str
+    current: str
+    answers: dict[str, int] = field(default_factory=dict)
+
+    def correct_count(self) -> int:
+        return sum(
+            selected in chemistry_tests.QUESTIONS[question_id][2]["correct_indices"]
+            for question_id, selected in self.answers.items()
+        )
+
+
+chemistry_test_attempts: dict[int, ChemistryTestAttempt] = {}
+
+
+@router.callback_query(F.data == "chemtest")
+async def cb_chemistry_tests(callback: CallbackQuery):
+    await callback.answer()
+    builder = InlineKeyboardBuilder()
+    for group in chemistry_tests.GROUPS:
+        builder.button(text=group["title"], callback_data=f"chemtest:g:{group['id']}")
+    builder.button(text="‹ Химия", callback_data="menu_chemistry")
+    await tb.safe_edit_text(callback.message, "🧪 Тесты по химии · 2025/2026\n\nВыбери блок вопросов.",
+                            reply_markup=builder.adjust(1).as_markup())
+
+
+@router.callback_query(F.data.startswith("chemtest:g:"))
+async def cb_chemistry_tests_group(callback: CallbackQuery):
+    group = chemistry_tests.GROUP_BY_ID.get(callback.data.split(":")[-1])
+    if not group or not isinstance(callback.message, Message):
+        await callback.answer("Блок вопросов не найден.", show_alert=True)
+        return
+    question = group["questions"][0]
+    attempt = ChemistryTestAttempt(group["id"], question["id"])
+    chemistry_test_attempts[callback.from_user.id] = attempt
+    await callback.answer()
+    await render_chemistry_test_question(callback.message, attempt)
+
+
+def chemistry_test_keyboard(group, index, question, selected):
+    builder = InlineKeyboardBuilder()
+    correct = question["correct_indices"]
+    for option, label in enumerate(question["labels"] if correct else []):
+        style = None
+        if selected is not None:
+            if option in correct:
+                label, style = "✓ " + label, "success"
+            elif option == selected:
+                label, style = "✕ " + label, "danger"
+        action = "chemtest:done" if selected is not None else f"chemtest:a:{question['id']}:{option}"
+        builder.button(text=label, callback_data=action, style=style)
+    builder.adjust(4)
+    questions = group["questions"]
+    navigation = []
+    if index:
+        navigation.append(InlineKeyboardButton(text="‹ Назад", callback_data=f"chemtest:q:{questions[index - 1]['id']}"))
+    if selected is not None or not correct:
+        if index + 1 < len(questions):
+            navigation.append(InlineKeyboardButton(text="Следующий вопрос ›", callback_data=f"chemtest:q:{questions[index + 1]['id']}"))
+        else:
+            navigation.append(InlineKeyboardButton(text="Показать результат", callback_data=f"chemtest:r:{group['id']}"))
+    if navigation:
+        builder.row(*navigation)
+    builder.row(InlineKeyboardButton(text="К списку тестов", callback_data="chemtest"))
+    return builder.as_markup()
+
+
+async def render_chemistry_test_question(message: Message, attempt: ChemistryTestAttempt, *, answered=False):
+    group, index, question = chemistry_tests.QUESTIONS[attempt.current]
+    selected = attempt.answers.get(attempt.current)
+    correct = question["correct_indices"]
+    right = attempt.correct_count()
+    total = len(group["questions"])
+    lines = [
+        f"🧪 <b>{escape(group['title'])}</b>",
+        f"Вопрос <b>{index + 1} из {total}</b> · ✅ {right} · ❌ {len(attempt.answers) - right}",
+        "",
+        f"<b>№ {escape(question['number'])}. {escape(question['question'])}</b>",
+        "",
+    ]
+    for i, (label, option) in enumerate(zip(question["labels"], question["options"], strict=True)):
+        mark = ""
+        if selected is not None:
+            mark = " ✅" if i in correct else " ❌" if i == selected else ""
+        lines.append(f"<b>{escape(label)})</b> {escape(option)}{mark}")
+    if selected is not None:
+        lines.append("\n<b>Верно</b>" if selected in correct else "\n<b>Неверно</b>")
+    elif not correct:
+        lines.append("\nОтвет в источнике не отмечен.")
+    text = "\n".join(lines)
+    markup = chemistry_test_keyboard(group, index, question, selected)
+    figure = question.get("figure")
+    if not figure:
+        await tb.safe_edit_text(message, text, parse_mode="HTML", reply_markup=markup)
+        return
+    image = FSInputFile(chemistry_tests.ROOT / figure)
+    if message.photo and answered:
+        await message.edit_caption(caption=text, parse_mode="HTML", reply_markup=markup)
+    elif message.photo:
+        await message.edit_media(InputMediaPhoto(media=image, caption=text, parse_mode="HTML"), reply_markup=markup)
+    else:
+        await message.answer_photo(image, caption=text, parse_mode="HTML", reply_markup=markup)
+        await safe_delete_message(message)
+
+
+@router.callback_query(F.data.regexp(r"^chemtest:q:[a-z0-9-]+$"))
+async def cb_chemistry_test_question(callback: CallbackQuery):
+    question_id = callback.data.split(":")[-1]
+    entry = chemistry_tests.QUESTIONS.get(question_id)
+    if not entry or not isinstance(callback.message, Message):
+        await callback.answer("Вопрос не найден.", show_alert=True)
+        return
+    user_id = callback.from_user.id
+    group = entry[0]
+    attempt = chemistry_test_attempts.get(user_id)
+    if attempt is None or attempt.group_id != group["id"]:
+        attempt = ChemistryTestAttempt(group["id"], question_id)
+        chemistry_test_attempts[user_id] = attempt
+    attempt.current = question_id
+    await callback.answer()
+    await render_chemistry_test_question(callback.message, attempt)
+
+
+@router.callback_query(F.data.regexp(r"^chemtest:a:[a-z0-9-]+:[0-7]$"))
+async def cb_chemistry_test_answer(callback: CallbackQuery):
+    _, _, question_id, selected_number = callback.data.split(":")
+    entry = chemistry_tests.QUESTIONS.get(question_id)
+    selected = int(selected_number)
+    if (not entry or not entry[2]["correct_indices"] or selected >= len(entry[2]["labels"])
+            or not isinstance(callback.message, Message)):
+        await callback.answer("Вариант ответа не найден.", show_alert=True)
+        return
+    _, _, question = entry
+    attempt = chemistry_test_attempts.get(callback.from_user.id)
+    if attempt is None or attempt.current != question_id:
+        await callback.answer("Открой текущий вопрос теста.", show_alert=True)
+        return
+    if question_id in attempt.answers:
+        await callback.answer("Ответ уже зафиксирован.")
+        return
+    attempt.answers[question_id] = selected
+    correct = question["correct_indices"]
+    result = "✓ Верно" if selected in correct else "✕ Неверно"
+    await callback.answer(result)
+    await render_chemistry_test_question(callback.message, attempt, answered=True)
+
+
+@router.callback_query(F.data.regexp(r"^chemtest:r:[a-z0-9-]+$"))
+async def cb_chemistry_test_result(callback: CallbackQuery):
+    group_id = callback.data.split(":")[-1]
+    attempt = chemistry_test_attempts.get(callback.from_user.id)
+    if attempt is None or attempt.group_id != group_id:
+        await callback.answer("Начни тест заново.", show_alert=True)
+        return
+    await callback.answer()
+    group = chemistry_tests.GROUP_BY_ID[group_id]
+    right = attempt.correct_count()
+    total = len(group["questions"])
+    text = (
+        f"<b>Результат теста</b>\n{escape(group['title'])}\n\n"
+        f"✅ Верно: {right}\n❌ Ошибок: {len(attempt.answers) - right}\n"
+        f"Без оценки: {total - len(attempt.answers)}"
+    )
+    builder = InlineKeyboardBuilder()
+    builder.button(text="Пройти заново", callback_data=f"chemtest:g:{group_id}")
+    builder.button(text="К списку тестов", callback_data="chemtest")
+    await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=builder.adjust(1).as_markup())
+
+
+@router.callback_query(F.data == "chemtest:done")
+async def cb_chemistry_test_done(callback: CallbackQuery):
+    await callback.answer()
 
 # ==================== ХИМИЯ - ТЕОРИЯ (С НАВИГАЦИЕЙ) ====================
 @router.callback_query(F.data == "chemistry_theory")

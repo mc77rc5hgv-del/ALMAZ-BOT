@@ -190,7 +190,7 @@ export function ZoomableMicrograph({ src, alt, markers = [], ref }: Props) {
         data-zoomed={scale > 1}
         tabIndex={ready ? 0 : undefined}
         role="group"
-        aria-label="Область просмотра микрофотографии"
+        aria-label="Область просмотра изображения"
         onKeyDown={(event) => {
           if (event.key === "+" || event.key === "=") zoom(scale + .5);
           else if (event.key === "-") zoom(scale - .5);

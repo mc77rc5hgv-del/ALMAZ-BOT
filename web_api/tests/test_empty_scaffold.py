@@ -6,7 +6,7 @@ from web_api.main import app
 from web_api.tests.test_integration import build_signed_init_data
 
 
-def test_new_student_can_browse_empty_subjects():
+def test_new_student_can_browse_subjects_and_take_chemistry_tests():
     client = TestClient(app)
     user = {"id": 12930451, "first_name": "Тест"}
     init = build_signed_init_data(os.environ["BOT_TOKEN"], user)
@@ -22,13 +22,38 @@ def test_new_student_can_browse_empty_subjects():
     subjects = get("subjects")
     assert len(subjects) == 11
     for subject in subjects:
-        assert subject["total_items"] == 0
+        assert subject["total_items"] == (313 if subject["id"] == "chemistry" else 0)
         detail = get(f"subjects/{subject['id']}")
         assert detail["sections"]
         for section in detail["sections"]:
             items = get(f"subjects/{subject['id']}/sections/{section['id']}")
-            assert section["item_count"] == 0
-            assert not items.get("items") and not items.get("groups")
+            if subject["id"] == "chemistry" and section["id"] == "tests":
+                assert section["item_count"] == 313
+                assert len(items["groups"]) == 17
+            else:
+                assert section["item_count"] == 0
+                assert not items.get("items") and not items.get("groups")
+
+    group = get("subjects/chemistry/sections/tests/groups/1-1")
+    assert len(group["items"]) == 20
+    material = get("materials/chemistry/tests/1-1")
+    assert material["quiz"]["prompt"].startswith("Термодинамическая система")
+    assert material["quiz"]["options"] == ["открытой", "закрытой", "изолированной", "гомогенной", "гетерогенной"]
+    assert material["quiz"]["labels"] == ["A", "B", "C", "D", "E"]
+    assert material["quiz"]["gradable"] and "correct_indices" not in material["quiz"]
+    assert material["next_id"] == "1-2"
+    assert material["media"] == []
+    illustrated = get("materials/chemistry/tests/3-41")
+    assert illustrated["quiz"]["prompt"] == "Какому соединению соответствует структурная формула?"
+    image = client.get("/api/v1/materials/chemistry/tests/3-41/media/0", headers=headers)
+    assert image.status_code == 200 and image.content.startswith(b"\xff\xd8")
+    for selected, correct in ((0, False), (4, True)):
+        response = client.post("/api/v1/materials/chemistry/tests/1-1/answer", headers=headers,
+                               json={"selected_index": selected})
+        assert response.status_code == 200
+        assert response.json() == {"correct": correct, "correct_index": 4, "correct_indices": [4]}
+    ungraded = get("materials/chemistry/tests/1-19")
+    assert not ungraded["quiz"]["gradable"] and ungraded["quiz"]["options"] == ["ΔT", "ΔH", "ΔS", "ΔU"]
 
     assert get("anatomy/exam/parts") == []
     assert get("histology/exam/tests")["questions"] == []

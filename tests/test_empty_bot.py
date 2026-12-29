@@ -26,6 +26,7 @@ async def check():
             "anatomy_root", "histology_menu", "oh:menu", "phys:menu", "dyn_c:1",
             "subscription_menu", "badges:menu", "random_ticket", "physics_test",
             "chemistry_labs", "anatomy_menu", "histology_test_start",
+            "chemtest", "chemtest:g:1-1", "chemtest:q:1-1",
         )
         for i, action in enumerate(actions, 2):
             requests.clear()
@@ -37,7 +38,23 @@ async def check():
                 },
             }))
             assert requests, action
+            if action == "chemtest:g:1-1":
+                assert any("Термодинамическая система" in (getattr(request, "text", "") or "") for request in requests)
+                assert not any(getattr(request, "photo", None) for request in requests)
         assert user["id"] in tb.stats["total_users"]
+
+        requests.clear()
+        await tb.dp.feed_update(tb.bot, Update.model_validate({
+            "update_id": 100,
+            "callback_query": {
+                "id": "100", "from": user, "chat_instance": "chat",
+                "message": message, "data": "chemtest:a:1-1:0",
+            },
+        }))
+        keyboard = next(request.reply_markup for request in requests if getattr(request, "reply_markup", None))
+        buttons = {button.text: button.style for row in keyboard.inline_keyboard for button in row}
+        assert buttons["✕ A"] == "danger"
+        assert buttons["✓ E"] == "success"
 
 
 if __name__ == "__main__":

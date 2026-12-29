@@ -19,6 +19,7 @@ import type {
   HistologySpecimenSummary,
   HistologyStats,
   MaterialDetail,
+  MaterialQuiz,
   LearningState,
   SectionContents,
   SearchResponse,
@@ -519,17 +520,18 @@ interface MaterialWire {
   prev_id: string | null;
   next_id: string | null;
   media: Array<{ path: string; caption: string }>;
-  quiz: { options: string[] } | null;
+  quiz: MaterialQuiz | null;
 }
 
 interface QuizAnswerResponseWire {
   correct: boolean;
   correct_index: number;
+  correct_indices?: number[];
 }
 
 export interface QuizAnswerResult {
   correct: boolean;
-  correctIndex: number;
+  correctIndices: number[];
 }
 
 /** correct_index раскрывается только этим запросом, ПОСЛЕ того как пользователь уже выбрал
@@ -545,7 +547,7 @@ export async function checkQuizAnswer(
     `/api/v1/materials/${encodeURIComponent(subjectId)}/${encodeURIComponent(sectionId)}/${encodeURIComponent(itemId)}/answer`,
     { method: "POST", body: JSON.stringify({ selected_index: selectedIndex, attempt_id: attemptId }) }
   );
-  return { correct: wire.correct, correctIndex: wire.correct_index };
+  return { correct: wire.correct, correctIndices: wire.correct_indices ?? [wire.correct_index] };
 }
 
 // ==================== экзаменационный тест по анатомии ====================

@@ -527,12 +527,12 @@ GATED_PREFIXES_PHYSICS = (
 GATED_CALLBACKS_CHEMISTRY = {
     "menu_chemistry", "chemistry_theory", "chemistry_theory_list",
     "chemistry_tasks", "chemistry_labs", "download_chemistry_labs", "download_chemistry_tasks",
-    "chemistry_tickets", "chem_theory_tickets", "chem_practice_tickets",
+    "chemistry_tickets", "chem_theory_tickets", "chem_practice_tickets", "chemtest",
 }
 GATED_PREFIXES_CHEMISTRY = (
     "chem_theory:", "chemtask_topic:", "chemtask_formulas:", "chemtask_list:", "chemtask_show:",
     "lab:", "lab_exp:", "lab_calc:", "lab_summary:", "lab_review:",
-    "chem_theory_ticket:", "chem_theory_q:", "chem_practice_ticket:",
+    "chem_theory_ticket:", "chem_theory_q:", "chem_practice_ticket:", "chemtest:",
 )
 
 GATED_CALLBACKS = GATED_CALLBACKS_BIOLOGY | GATED_CALLBACKS_PHYSICS | GATED_CALLBACKS_CHEMISTRY
