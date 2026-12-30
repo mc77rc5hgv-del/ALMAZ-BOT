@@ -31,9 +31,10 @@ def start_optional_api():
         live._sync_owner_running = True
         import uvicorn
         from web_api.main import app
+        host = os.environ.get('BOT_SYNC_HOST')
+        port = int(os.environ.get('BOT_SYNC_PORT', '8081'))
         config = uvicorn.Config(
-            app, host=os.environ.get('BOT_SYNC_HOST', '::'),
-            port=int(os.environ.get('BOT_SYNC_PORT', '8081')), loop='asyncio',
+            app, host=host or '::', port=port, loop='asyncio',
             access_log=False, log_level='warning',
         )
         server = uvicorn.Server(config)
@@ -49,7 +50,12 @@ def start_optional_api():
 
     async def serve():
         try:
-            await server.serve()
+            if host:
+                await server.serve()
+            else:
+                from web_api.run import _listener
+                with _listener(port) as listener:
+                    await server.serve(sockets=[listener])
         except (Exception, SystemExit):
             logger.exception('Optional synchronization API stopped; polling remains active')
         finally:

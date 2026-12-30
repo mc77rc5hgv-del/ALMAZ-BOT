@@ -6560,6 +6560,17 @@ async def refresh_bot_commands() -> None:
 async def main():
     logger.info("Бот запускается...")
     logger.info("Загружена статистика: %d пользователей", len(stats["total_users"]))
+    from services.sync_runtime import start_optional_api, stop_optional_api
+    if os.environ.get("ALMAZ_POLLING_ENABLED", "1") == "0":
+        sync_server = start_optional_api()
+        if sync_server is None:
+            raise RuntimeError("The bot owner API is required when Telegram polling is disabled")
+        logger.info("Внутренний API запущен в режиме проверки без опроса Telegram")
+        try:
+            await sync_server[1]
+        finally:
+            await stop_optional_api(sync_server)
+        raise RuntimeError("The bot owner API stopped while Telegram polling was disabled")
     resume_battle_timer_if_needed()
     if AI_BUILD_EMBEDDINGS_ON_START:
         # Фоновой задачей, не блокируя polling — на первом прогоне подсчёт эмбеддингов всей базы
@@ -6571,7 +6582,6 @@ async def main():
         ))
     else:
         logger.info("AI_BUILD_EMBEDDINGS_ON_START=0 — пересчёт эмбеддингов RAG на старте пропущен")
-    from services.sync_runtime import start_optional_api, stop_optional_api
     sync_server = start_optional_api()
     from services.payments.runtime import start as start_billing
     billing_task = start_billing(sys.modules[__name__])

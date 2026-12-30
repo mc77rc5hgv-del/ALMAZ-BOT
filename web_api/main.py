@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import config, learning_rpc
 from .limits import RequestLimits, SecurityHeaders
@@ -94,3 +95,8 @@ app.add_middleware(SecurityHeaders, public_https=sync_mode == 'gateway')
 def healthz() -> dict:
     """Process liveness only; /healthz and /readyz check dependencies."""
     return {"status": "ok"}
+
+
+miniapp_directory = os.environ.get("MINIAPP_DIST_DIR")
+if sync_mode == "gateway" and miniapp_directory:
+    app.mount("/", StaticFiles(directory=miniapp_directory, html=True), name="miniapp")
