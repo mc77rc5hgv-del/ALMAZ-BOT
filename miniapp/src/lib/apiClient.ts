@@ -260,6 +260,7 @@ interface AccessStatusWire {
   trial_expires_at?: string | null;
   trial_duration_hours?: number | null;
   can_open_subject: boolean;
+  public_section_ids?: string[];
   can_download: boolean;
   can_use_ai: boolean;
   ai_requests_left: number | null;
@@ -274,6 +275,7 @@ function toAccessStatus(wire: AccessStatusWire): AccessStatus {
     promoAccess: wire.promo_access ?? false,
     subscriptionRequired: wire.subscription_required ?? false,
     canOpenSubject: wire.can_open_subject,
+    publicSectionIds: wire.public_section_ids ?? [],
     trialAvailable: wire.trial_available ?? false,
     trialExpiresAt: wire.trial_expires_at ?? null,
     trialDurationHours: wire.trial_duration_hours ?? null,

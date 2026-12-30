@@ -120,6 +120,7 @@ class AccessStatusResponse(BaseModel):
     trial_expires_at: str | None = None
     trial_duration_hours: int | None = None
     can_open_subject: bool
+    public_section_ids: list[str] = Field(default_factory=list)
     can_download: bool
     can_use_ai: bool
     ai_requests_left: int | None

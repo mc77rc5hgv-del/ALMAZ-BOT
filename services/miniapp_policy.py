@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timezone
 
+from services.chemistry_tests import SECTION_ID as CHEMISTRY_TESTS
 from services.content_access import ANATOMY_MAINTENANCE_NOTICE, EXAM_TRIAL_CLOSED, anatomy_maintenance_active, can_visit
 from services.miniapp_testers import has_test_access
 
@@ -10,6 +11,10 @@ PAID_SUBJECTS = frozenset({'biology', 'physics', 'chemistry', 'anatomy', 'histol
 
 def public_launch():
     return os.environ.get('MINIAPP_ACCESS_MODE', 'admin_only').strip().lower() == 'public'
+
+
+def public_section_ids(subject):
+    return (CHEMISTRY_TESTS,) if subject == 'chemistry' and public_launch() else ()
 
 
 def promo_active(tb):
@@ -38,7 +43,9 @@ def subscription_required(tb, user_id, subject):
             and not subscription_access(tb, user_id, subject))
 
 
-def require_subject(tb, user_id, subject):
+def require_subject(tb, user_id, subject, section=None):
+    if section in public_section_ids(subject):
+        return
     if subject == 'anatomy' and anatomy_maintenance_active(tb, user_id):
         from fastapi import HTTPException
         raise HTTPException(503, ANATOMY_MAINTENANCE_NOTICE)

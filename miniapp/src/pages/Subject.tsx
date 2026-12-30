@@ -4,7 +4,7 @@ import { BookOpenCheck, ChevronRight, Layers, ListChecks, Lock, Microscope, Spar
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { enterSubject, hasContentSession, fetchAccessStatus, fetchLearningState, fetchSubjectDetail, isRealBackedSubject } from "../lib/api";
-import { formatMaterialCount } from "../lib/format";
+import { formatMaterialCount, formatQuestionCount } from "../lib/format";
 import { subjectIcon } from "../lib/subjectIcons";
 import { hapticSelection, useTelegramBackButton } from "../lib/telegram";
 import { PressableCard } from "../components/Card";
@@ -66,11 +66,18 @@ export function SubjectPage() {
   if (accessQuery.isError || !accessQuery.data) {
     return <div className="screen"><StateMessage title="Не удалось проверить доступ" body="Повтори проверку. Твоя подписка не изменена." onRetry={() => accessQuery.refetch()} /></div>;
   }
-  if (accessQuery.data.subscriptionRequired && subjectId !== "anatomy") {
+  const access = accessQuery.data;
+  const publicSections = access.publicSectionIds ?? [];
+  if (access.subscriptionRequired && subjectId !== "anatomy" && publicSections.length === 0) {
     return <Navigate to={subscriptionPath(subjectId, pathname)} replace />;
   }
-  const locked = !accessQuery.data.canOpenSubject;
-  const totalMaterials = subject.sections.reduce((sum, section) => sum + section.itemCount, 0);
+  const locked = !access.canOpenSubject || Boolean(access.subscriptionRequired);
+  const visibleSections = subject.sections.filter((section) =>
+    (!locked || publicSections.includes(section.id)) && !(subject.id === "histology" && section.id === "specimens")
+  );
+  const totalMaterials = subject.sections
+    .filter((section) => !locked || publicSections.includes(section.id))
+    .reduce((sum, section) => sum + section.itemCount, 0);
   const completedMaterials = learningQuery.data?.completedBySubject[subject.id] ?? 0;
   const readiness = totalMaterials ? Math.min(100, Math.round((completedMaterials / totalMaterials) * 100)) : 0;
 
@@ -85,7 +92,7 @@ export function SubjectPage() {
             {!locked && totalMaterials > 0 && <span className={styles.subtitle}>{formatMaterialCount(totalMaterials)}</span>}
           </div>
         </div>
-        {locked && subjectId !== "anatomy" ? (
+        {locked && subjectId !== "anatomy" && visibleSections.length === 0 ? (
           <StateMessage
             icon={Lock}
             title="Раздел пока недоступен"
@@ -152,11 +159,11 @@ export function SubjectPage() {
         </div>
       )}
 
-      {!locked && (
+      {(!locked || visibleSections.length > 0) && (
         <>
           <h2 className={styles.sectionsHeading}>Разделы</h2>
           <div className={styles.sectionList}>
-            {subject.sections.filter((section) => !(subject.id === "histology" && section.id === "specimens")).map((section) => (
+            {visibleSections.map((section) => (
               <PressableCard
                 key={section.id}
                 className={styles.sectionRow}
@@ -178,7 +185,11 @@ export function SubjectPage() {
                 <div className={styles.sectionCopy}>
                   <div className={styles.sectionTitle}>{section.title}</div>
                   {section.itemCount > 0 && (
-                    <div className={styles.sectionCount}>{formatMaterialCount(section.itemCount)}</div>
+                    <div className={styles.sectionCount}>
+                      {subject.id === "chemistry" && section.id === "tests"
+                        ? formatQuestionCount(section.itemCount)
+                        : formatMaterialCount(section.itemCount)}
+                    </div>
                   )}
                 </div>
                 <Icon icon={ChevronRight} size={18} color="var(--ink-secondary)" />
@@ -186,7 +197,7 @@ export function SubjectPage() {
             ))}
           </div>
 
-          {subject.hasAi && (
+          {!locked && subject.hasAi && (
             <PressableCard
               className={[styles.sectionRow, styles.aiRow].join(" ")}
               aria-label={`Открыть ALMAZ AI по предмету ${subject.title}`}
@@ -208,7 +219,7 @@ export function SubjectPage() {
             </PressableCard>
           )}
 
-          {!isRealBackedSubject(subject.id) && (
+          {!locked && !isRealBackedSubject(subject.id) && (
             <PressableCard
               className={styles.sectionRow}
               onClick={() => {

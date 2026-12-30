@@ -38,7 +38,7 @@ def get_current_user_id(request: Request, authorization: str | None = Header(def
         subject = match.group(1) if match else None
         if subject:
             from services.miniapp_policy import require_subject
-            require_subject(tb, user_id, subject)
+            require_subject(tb, user_id, subject, request.path_params.get("section_id"))
     return user_id
 
 

@@ -5,7 +5,10 @@ from typing import Literal
 from urllib.parse import urlencode
 
 from services import chemistry_tests, histology_content, histology_exam
-from services.miniapp_policy import full_content_access, promo_active, public_launch, require_exam_content, require_subject, subscription_required
+from services.miniapp_policy import (
+    full_content_access, promo_active, public_launch, public_section_ids, require_exam_content, require_subject,
+    subscription_required,
+)
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -551,7 +554,7 @@ def _check_anatomy_material_access(tb, user_id: int, section_id: str, item_id: s
 
 
 def _get_material_data(tb, user_id: int, subject_id: str, section_id: str, item_id: str) -> dict:
-    require_subject(tb, user_id, subject_id)
+    require_subject(tb, user_id, subject_id, section_id)
     _check_subject_maintenance(tb, subject_id)
     if subject_id == static_content.ANATOMY_ID:
         _check_anatomy_material_access(tb, user_id, section_id, item_id)
@@ -563,7 +566,7 @@ def _get_material_data(tb, user_id: int, subject_id: str, section_id: str, item_
         if section_id in static_content.CHEMISTRY_TICKET_SECTION_IDS:
             _check_chemistry_tickets_access(tb, user_id)
         else:
-            _check_chemistry_access(tb, user_id)
+            _check_chemistry_access(tb, user_id, section_id)
     if subject_id == static_content.PHYSICS_ID:
         _check_physics_access(tb, user_id)
     if subject_id in static_content.SUPPORTED_SUBJECT_IDS:
@@ -637,7 +640,9 @@ def _annotate_biology_section(tb, user_id: int, section: dict) -> dict:
 # плоский) -- так же, только строгим предикатом.
 
 
-def _chemistry_locked_reason(tb, user_id: int) -> str | None:
+def _chemistry_locked_reason(tb, user_id: int, section_id: str | None = None) -> str | None:
+    if section_id in public_section_ids("chemistry"):
+        return None
     if subscription_required(tb, user_id, "chemistry"):
         return "Для этого предмета нужна соответствующая подписка."
     if full_content_access(tb, user_id) or can_visit(tb, user_id, "chemistry"):
@@ -660,8 +665,8 @@ def _chemistry_tickets_locked_reason(tb, user_id: int) -> str | None:
     )
 
 
-def _check_chemistry_access(tb, user_id: int) -> None:
-    reason = _chemistry_locked_reason(tb, user_id)
+def _check_chemistry_access(tb, user_id: int, section_id: str | None = None) -> None:
+    reason = _chemistry_locked_reason(tb, user_id, section_id)
     if reason is not None:
         raise HTTPException(status_code=403, detail=reason)
 
@@ -675,7 +680,7 @@ def _check_chemistry_tickets_access(tb, user_id: int) -> None:
 def _annotate_chemistry_section(tb, user_id: int, section: dict) -> dict:
     section_id = section.get("id")
     if section_id in (static_content.CHEMISTRY_TASKS_SECTION_ID, chemistry_tests.SECTION_ID):
-        reason = _chemistry_locked_reason(tb, user_id)
+        reason = _chemistry_locked_reason(tb, user_id, section_id)
     elif section_id == static_content.CHEMISTRY_THEORY_TICKETS_SECTION_ID:
         reason = _chemistry_tickets_locked_reason(tb, user_id)
     else:
@@ -832,7 +837,7 @@ def get_group(
                 raise HTTPException(status_code=404, detail=f"тема {group_id!r} не найдена в задачах по химии")
             _check_chemistry_access(tb, user_id)
         elif section_id == chemistry_tests.SECTION_ID:
-            _check_chemistry_access(tb, user_id)
+            _check_chemistry_access(tb, user_id, section_id)
         elif section_id == static_content.CHEMISTRY_THEORY_TICKETS_SECTION_ID:
             if group_id not in tb.CHEMISTRY_THEORY_TICKETS:
                 raise HTTPException(status_code=404, detail=f"билет {group_id!r} не найден в билетах теории химии")
@@ -893,7 +898,7 @@ def answer_quiz(
     _check_subject_maintenance(tb, subject_id)
     try:
         if subject_id == static_content.CHEMISTRY_ID and section_id == chemistry_tests.SECTION_ID:
-            _check_chemistry_access(tb, user_id)
+            _check_chemistry_access(tb, user_id, section_id)
             entry = chemistry_tests.QUESTIONS.get(item_id)
             if entry is None:
                 raise content.ContentNotFoundError("Вопрос теста по химии не найден")

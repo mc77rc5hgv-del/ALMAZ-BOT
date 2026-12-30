@@ -2,6 +2,7 @@ import os
 
 from fastapi.testclient import TestClient
 
+from web_api import bot_state
 from web_api.main import app
 from web_api.tests.test_integration import build_signed_init_data
 
@@ -76,3 +77,35 @@ def test_empty_catalog_cannot_create_an_invoice():
     headers = {"Authorization": f"Bearer {auth.json()['session_token']}"}
     invoice = client.post("/api/v1/subscriptions/invoice", json={"tier_id": 21}, headers=headers)
     assert invoice.status_code == 409
+
+
+def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypatch):
+    tb = bot_state.get_bot_module()
+    monkeypatch.setattr(tb, "ACTIVE_SUBSCRIPTION_TIERS", {21})
+    client = TestClient(app)
+    init = build_signed_init_data(os.environ["BOT_TOKEN"], {"id": 12930453, "first_name": "Тест"})
+    auth = client.post("/api/v1/auth/telegram", json={"init_data": init})
+    assert auth.status_code == 200
+    headers = {"Authorization": f"Bearer {auth.json()['session_token']}"}
+
+    def get(path):
+        return client.get(f"/api/v1/{path}", headers=headers)
+
+    access = get("access/chemistry").json()
+    assert access["subscription_required"] and not access["can_open_subject"]
+    assert access["public_section_ids"] == ["tests"]
+    assert get("subjects/chemistry/sections/theory").status_code == 403
+    assert get("subjects/biology/sections/tickets").status_code == 403
+
+    topics = get("subjects/chemistry/sections/tests")
+    assert topics.status_code == 200
+    groups = topics.json()["groups"]
+    assert len(groups) == 7 and all(not group["locked"] for group in groups)
+    assert sum(group["item_count"] for group in groups) == 313
+    for group in groups:
+        assert get(f"subjects/chemistry/sections/tests/groups/{group['id']}").status_code == 200
+    assert get("materials/chemistry/tests/1-1").status_code == 200
+    assert get("materials/chemistry/tests/3-41/media/0").status_code == 200
+    answer = client.post("/api/v1/materials/chemistry/tests/1-1/answer",
+                         headers=headers, json={"selected_index": 4})
+    assert answer.status_code == 200 and answer.json()["correct"]

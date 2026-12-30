@@ -346,6 +346,7 @@ export interface AccessStatus {
   trialExpiresAt?: string | null;
   trialDurationHours?: number | null;
   canOpenSubject: boolean;
+  publicSectionIds?: string[];
   canDownload: boolean;
   canUseAi: boolean;
   aiRequestsLeft: number | null;

@@ -10,7 +10,9 @@ from services.content_access import (
 from services.study_preview import ANATOMY_SAMPLES, HISTOLOGY_SAMPLE, HISTOLOGY_SAMPLE_IMAGE
 
 from services.miniapp_testers import has_test_access
-from services.miniapp_policy import full_content_access, promo_active, public_launch, subscription_access, subscription_required
+from services.miniapp_policy import (
+    full_content_access, promo_active, public_launch, public_section_ids, subscription_access, subscription_required,
+)
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -171,6 +173,7 @@ def get_subject_access(
         maintenance=maintenance,
         can_open_anatomy_tests=subject_id == 'anatomy' and _subject_is_open(tb, user_id, 'anatomy_tests'),
         can_open_subject=can_open,
+        public_section_ids=list(public_section_ids(subject_id)) if not maintenance else [],
         can_download=can_download,
         can_use_ai=can_use_ai,
         ai_requests_left=requests_left,
