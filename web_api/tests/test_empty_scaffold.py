@@ -62,8 +62,18 @@ def test_new_student_can_browse_subjects_and_take_chemistry_tests():
                                json={"selected_index": selected})
         assert response.status_code == 200
         assert response.json() == {"correct": correct, "correct_index": 4, "correct_indices": [4]}
-    ungraded = get("materials/chemistry/tests/1-19")
-    assert not ungraded["quiz"]["gradable"] and ungraded["quiz"]["options"] == ["ΔT", "ΔH", "ΔS", "ΔU"]
+    revised = (
+        ("1-19", 2, "ΔG"),
+        ("1-72", 1, "25%"),
+        ("3-130", 2, "2 и 4 (α и γ)"),
+        ("3-137", 1, "пирролидин"),
+    )
+    for question_id, selected, expected_option in revised:
+        path = f"materials/chemistry/tests/{question_id}"
+        quiz = get(path)["quiz"]
+        assert quiz["gradable"] and quiz["options"][selected] == expected_option
+        response = client.post(f"/api/v1/{path}/answer", headers=headers, json={"selected_index": selected})
+        assert response.status_code == 200 and response.json()["correct"]
 
     assert get("anatomy/exam/parts") == []
     assert get("histology/exam/tests")["questions"] == []
@@ -141,4 +151,4 @@ def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypa
             if number == 80:
                 assert "+0,245 В" in html and "https://doi.org/10.1021/jacs.5b08291" in html
     assert sorted(numbers) == list(range(1, 91))
-    assert illustrated == {1, 9, 13, 15, 21, 26, 30, 39, 42, 50, 57, 62, 69, 79, 85, 86, 87, 89}
+    assert illustrated == {1, 9, 13, 15, 21, 26, 30, 39, 42, 50, 57, 62, 69, 79, 85, 86, 87, 88, 89}

@@ -56,7 +56,7 @@ async def check():
                 buttons = [button for row in markup.inline_keyboard for button in row]
                 assert sum(button.callback_data.startswith("chemtest:g:") for button in buttons) == 7
             if action == "chemtest:g:1-21":
-                assert any("термодинамически открытой системе" in (getattr(request, "text", "") or "") for request in requests)
+                assert any("минимума производства энтропии" in (getattr(request, "text", "") or "") for request in requests)
             if action == "chemtest:g:thermodynamics-kinetics":
                 assert any("Термодинамическая система" in (getattr(request, "text", "") or "") for request in requests)
                 assert not any(getattr(request, "photo", None) for request in requests)
@@ -74,6 +74,19 @@ async def check():
         buttons = {button.text: button.style for row in keyboard.inline_keyboard for button in row}
         assert buttons["✕ A"] == "danger"
         assert buttons["✓ E"] == "success"
+
+        for update_id, action in ((101, "chemtest:q:1-19"), (102, "chemtest:a:1-19:2")):
+            requests.clear()
+            await tb.dp.feed_update(tb.bot, Update.model_validate({
+                "update_id": update_id,
+                "callback_query": {
+                    "id": str(update_id), "from": user, "chat_instance": "chat",
+                    "message": message, "data": action,
+                },
+            }))
+        keyboard = next(request.reply_markup for request in requests if getattr(request, "reply_markup", None))
+        buttons = {button.text: button.style for row in keyboard.inline_keyboard for button in row}
+        assert buttons["✓ C"] == "success"
 
 
 if __name__ == "__main__":
