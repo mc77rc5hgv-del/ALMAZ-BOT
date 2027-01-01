@@ -184,6 +184,21 @@
 .blockBody summary { cursor: pointer; font-weight: var(--weight-medium); min-height: 24px; }
 .blockBody details[open] summary { margin-bottom: 12px; }
 
+.illustrations {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 14px;
+  background: var(--surface);
+}
+
+.illustrations summary {
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+  min-height: 24px;
+}
+
+.illustrations[open] summary { margin-bottom: 12px; }
+
 .quizVerdict { font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .mediaList { display: flex; flex-direction: column; gap: var(--space-2); }
 .figure { margin: 0; }

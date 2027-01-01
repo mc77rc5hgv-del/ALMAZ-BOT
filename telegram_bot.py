@@ -24,6 +24,9 @@ from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.dispatcher.event.bases import SkipHandler
 from docx import Document as DocxDocument
+from docx.opc.constants import RELATIONSHIP_TYPE
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
 from ai import prompts as ai_prompts
@@ -1856,6 +1859,17 @@ def add_labeled_field(doc, label: str, value: str) -> None:
     p.add_run(f"{label}:").bold = True
     add_html_paragraphs(doc, value)
 
+
+def add_reference_paragraph(doc, label: str, url: str) -> None:
+    paragraph = doc.add_paragraph()
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True))
+    run = paragraph.add_run(label)
+    run.underline = True
+    link.append(run._r)
+    paragraph._p.append(link)
+
+
 def add_topic_block(doc, topic: dict) -> None:
     """Блок темы задач по физике с формулами, алгоритмом и решениями."""
     doc.add_heading(topic["title"], level=2)
@@ -1980,6 +1994,9 @@ def build_chemistry_tasks_file() -> BufferedInputFile:
                     doc.add_picture(media["path"], width=Inches(6))
                     doc.add_paragraph(media["caption"], style="Caption")
                 doc.add_paragraph(task["source"], style="Caption")
+                for reference in task.get("references", []):
+                    if reference["url"].startswith("https://"):
+                        add_reference_paragraph(doc, reference["label"], reference["url"])
     return build_docx_file("Химия — все задачи", fill)
 
 # ==================== КЛАВИАТУРЫ ====================
@@ -2795,7 +2812,7 @@ def get_chemistry_task_detail_keyboard(topic_num: str, task_num: int):
     nums = [t["num"] for t in tasks]
     idx = nums.index(task_num)
     if tasks[idx].get("media"):
-        builder.row(InlineKeyboardButton(text="📈 Открыть график", callback_data=f"chemtask_media:{topic_num}:{task_num}"))
+        builder.row(InlineKeyboardButton(text="Открыть иллюстрацию", callback_data=f"chemtask_media:{topic_num}:{task_num}"))
     nav = []
     if idx > 0:
         nav.append(InlineKeyboardButton(text="⬅️ Предыдущая", callback_data=f"chemtask_show:{topic_num}:{nums[idx-1]}"))

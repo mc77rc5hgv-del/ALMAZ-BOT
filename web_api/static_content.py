@@ -1192,10 +1192,12 @@ def _chemistry_formulas_html(topic: dict) -> str:
 
 
 def _chemistry_task_html(task: dict) -> str:
-    fields = chemistry_tasks.TASK_FIELDS
-    condition = _chemistry_labeled_html(task, fields[:1])
-    guidance = _chemistry_labeled_html(task, fields[1:3])
-    solution = _chemistry_labeled_html(task, fields[3:])
+    condition = _chemistry_labeled_html(task, chemistry_tasks.TASK_CONDITION_FIELDS)
+    guidance = _chemistry_labeled_html(task, chemistry_tasks.TASK_GUIDANCE_FIELDS)
+    solution = _chemistry_labeled_html(task, chemistry_tasks.TASK_SOLUTION_FIELDS)
+    links = chemistry_tasks.reference_links(task)
+    if links:
+        solution += "<h3>Справочные источники</h3><ul>" + "".join(f"<li>{link}</li>" for link in links) + "</ul>"
     return (
         f"{condition}\n"
         f"<details><summary>Формулы и алгоритм</summary>{guidance}</details>\n"

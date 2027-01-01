@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from html import escape
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InputMediaPhoto, Message
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InputMediaPhoto, LinkPreviewOptions, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import telegram_bot as tb
@@ -420,8 +420,14 @@ async def cb_chemtask_show(callback: CallbackQuery):
     parts = [f"📝 <b>{escape(chemistry_tasks.task_title(task))}</b>\n{tb.DIVIDER}"]
     parts.extend(f"<b>{label}</b>\n{escape(task[key])}" for key, label in chemistry_tasks.TASK_FIELDS)
     parts.append(f"<i>{escape(task['source'])}</i>")
+    links = chemistry_tasks.reference_links(task)
+    if links:
+        parts.append("<b>Справочные источники</b>\n" + "\n".join(links))
     text = "\n\n".join(parts)
-    await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=tb.get_chemistry_task_detail_keyboard(topic_num, task_num))
+    await tb.safe_edit_text(
+        callback.message, text, parse_mode="HTML", link_preview_options=LinkPreviewOptions(is_disabled=True),
+        reply_markup=tb.get_chemistry_task_detail_keyboard(topic_num, task_num),
+    )
 
 
 @router.callback_query(F.data.regexp(r"^chemtask_media:\d+:\d+$"))

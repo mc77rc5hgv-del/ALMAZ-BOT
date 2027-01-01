@@ -118,6 +118,7 @@ def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypa
     task_groups = section.json()["groups"]
     assert len(task_groups) == 8 and all(not group["locked"] for group in task_groups)
     numbers = []
+    illustrated = set()
     for theme in task_groups:
         group = get(f"subjects/chemistry/sections/tasks/groups/{theme['id']}")
         assert group.status_code == 200
@@ -125,12 +126,19 @@ def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypa
         html = get(f"materials/chemistry/tasks/{reference['id']}").json()["content_html"]
         assert "<h3>Формулы и правила</h3>" in html and "<h3>Алгоритм</h3>" in html
         for item in tasks:
-            numbers.append(int(item["id"].split("_")[1]))
+            number = int(item["id"].split("_")[1])
+            numbers.append(number)
             material = get(f"materials/chemistry/tasks/{item['id']}")
             assert material.status_code == 200
-            html = material.json()["content_html"]
-            for heading in ("Условие", "Формулы и правила", "Алгоритм", "Решение", "Ответ"):
+            payload = material.json()
+            html = payload["content_html"]
+            for heading in ("Условие", "Формулы и правила", "Алгоритм", "Решение", "Ответ", "Проверка результата"):
                 assert f"<h3>{heading}</h3>" in html
+            for index, media in enumerate(payload["media"]):
+                image = get(f"materials/chemistry/tasks/{item['id']}/media/{index}")
+                assert media["caption"] and image.status_code == 200 and image.content.startswith(b"\x89PNG")
+                illustrated.add(number)
+            if number == 80:
+                assert "+0,245 В" in html and "https://doi.org/10.1021/jacs.5b08291" in html
     assert sorted(numbers) == list(range(1, 91))
-    graph = get("materials/chemistry/tasks/1_9/media/0")
-    assert graph.status_code == 200 and graph.content.startswith(b"\x89PNG")
+    assert illustrated == {1, 9, 13, 15, 21, 26, 30, 39, 42, 50, 57, 62, 69, 79, 85, 86, 87, 89}

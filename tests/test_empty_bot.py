@@ -46,8 +46,9 @@ async def check():
                 assert sum(button.callback_data.startswith("chemtask_topic:") for button in buttons) == 8
             if action == "chemtask_show:1:9":
                 text = next(request.text for request in requests if getattr(request, "text", None))
-                assert all(f"<b>{label}</b>" in text for label in ("Условие", "Алгоритм", "Решение", "Ответ"))
+                assert all(f"<b>{label}</b>" in text for label in ("Условие", "Алгоритм", "Решение", "Ответ", "Проверка результата"))
                 assert "807,60 °C" in text
+                assert "https://openstax.org/books/chemistry-2e/pages/16-4-free-energy" in text
             if action == "chemtask_media:1:9":
                 assert any(getattr(request, "photo", None) for request in requests)
             if action == "chemtest":

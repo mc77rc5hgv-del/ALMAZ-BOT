@@ -172,6 +172,17 @@ function LessonPage() {
   });
   const order = material.order;
   const total = material.totalInSection;
+  const isChemistryTask = subjectId === "chemistry" && sectionId === "tasks";
+  const mediaList = material.media?.length ? (
+    <div className={styles.mediaList}>
+      {material.media.map((m, i) => (
+        <figure key={m.url} className={styles.figure}>
+          <AuthenticatedImage src={m.url} alt={m.caption || `Иллюстрация ${i + 1}`} className={styles.media} />
+          {m.caption && <figcaption className={styles.caption}>{m.caption}</figcaption>}
+        </figure>
+      ))}
+    </div>
+  ) : null;
   // Реальный контент (см. lib/apiClient.ts) присылает готовые id соседей — id вида "core_p1_1"
   // не образуют предсказуемую числовую последовательность, в отличие от mock-материалов
   // (lib/mockData.ts), где id == order и "следующий" можно просто прибавлением единицы.
@@ -216,7 +227,7 @@ function LessonPage() {
   return (
     <div className={`screen ${styles.materialScreen}`}>
       <div className={styles.header}>
-        {(subjectId !== "chemistry" || sectionId !== "tasks") && (
+        {!isChemistryTask && (
           <span className={styles.eyebrow}>Тема {order} из {total}</span>
         )}
         <h1 className={styles.title}>{material.title}</h1>
@@ -298,20 +309,12 @@ function LessonPage() {
         </>
       )}
 
-      {material.media && material.media.length > 0 && (
-        <div className={styles.mediaList}>
-          {material.media.map((m, i) => (
-            <figure key={i} className={styles.figure}>
-              <AuthenticatedImage src={m.url} alt={m.caption || `Иллюстрация ${i + 1}`} className={styles.media} />
-              {m.caption && (
-                <figcaption className={styles.caption}>
-                  {m.caption}
-                </figcaption>
-              )}
-            </figure>
-          ))}
-        </div>
-      )}
+      {isChemistryTask && mediaList ? (
+        <details key={materialId} className={styles.illustrations}>
+          <summary>{material.media?.length === 1 ? "Иллюстрация к задаче" : "Иллюстрации к задаче"}</summary>
+          {mediaList}
+        </details>
+      ) : mediaList}
 
       {material.sources && material.sources.length > 0 && (
         <p className={styles.caption}>
