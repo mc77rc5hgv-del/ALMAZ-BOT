@@ -88,6 +88,46 @@ async def check():
         buttons = {button.text: button.style for row in keyboard.inline_keyboard for button in row}
         assert buttons["✓ C"] == "success"
 
+        admin_id = next(iter(tb.ADMIN_IDS))
+        admin_user = {**user, "id": admin_id}
+        admin_message = {**message, "from": admin_user, "chat": {"id": admin_id, "type": "private"}}
+        for update_id, incoming, allowed in (
+            (103, admin_message, True),
+            (104, message, False),
+            (105, {**admin_message, "chat": {"id": -55, "type": "group"}}, False),
+        ):
+            requests.clear()
+            await tb.dp.feed_update(tb.bot, Update.model_validate({
+                "update_id": update_id, "message": {**incoming, "text": "/admin"},
+            }))
+            assert any("Админ-панель" in (getattr(req, "text", "") or "") for req in requests) == allowed
+
+        assert any(
+            button.callback_data == "admin_panel"
+            for row in tb.get_main_menu(admin_id, private_chat=True).inline_keyboard for button in row
+        )
+        for update_id, action, rendered in (
+            (106, "admin_panel", "Админ-панель"),
+            (107, "admin_stats", "Статистика бота"),
+            (108, "admin_userlist:0", "Пользователи"),
+            (109, "admin_content_search_prompt", "Поиск по контенту"),
+        ):
+            requests.clear()
+            await tb.dp.feed_update(tb.bot, Update.model_validate({
+                "update_id": update_id,
+                "callback_query": {
+                    "id": str(update_id), "from": admin_user, "chat_instance": "chat",
+                    "message": admin_message, "data": action,
+                },
+            }))
+            assert any(rendered in (getattr(req, "text", "") or "") for req in requests), action
+        for update_id, query, expected in ((110, "1-72", "Химия — тесты"), (111, "№88", "Химия — задачи")):
+            requests.clear()
+            await tb.dp.feed_update(tb.bot, Update.model_validate({
+                "update_id": update_id, "message": {**admin_message, "text": query},
+            }))
+            assert any(expected in (getattr(req, "text", "") or "") for req in requests), query
+
 
 if __name__ == "__main__":
     asyncio.run(check())

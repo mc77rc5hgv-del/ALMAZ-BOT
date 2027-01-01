@@ -2170,7 +2170,7 @@ async def sync_miniapp_menu_button(user_id: int) -> bool:
         return False
 
 
-def get_main_menu(user_id: int = None):
+def get_main_menu(user_id: int = None, *, private_chat: bool = False):
     # Явные ряды вместо adjust(1): учёба сверху, доступ отдельной строкой, сообщество парами.
     # Подписи и callback_data не меняются — на них завязаны хендлеры и тесты.
     builder = InlineKeyboardBuilder()
@@ -2215,6 +2215,8 @@ def get_main_menu(user_id: int = None):
         InlineKeyboardButton(text="🪪 Бейджики", callback_data="badges:menu"),
         InlineKeyboardButton(text="😇 Поддержать", callback_data="support_menu"),
     )
+    if private_chat and user_id is not None and is_admin(user_id):
+        builder.row(InlineKeyboardButton(text="🛠 Админ-панель", callback_data="admin_panel"))
     return builder.as_markup()
 
 
@@ -2959,7 +2961,7 @@ async def cmd_start(message: Message):
     await message.answer(
         get_main_menu_text(user_id, greeting),
         parse_mode="HTML",
-        reply_markup=get_main_menu(user_id)
+        reply_markup=get_main_menu(user_id, private_chat=message.chat.type == "private")
     )
 
 
@@ -3114,7 +3116,7 @@ get_payment_admin_menu_text = admin_handlers.get_payment_admin_menu_text
 get_payment_admin_menu_keyboard = admin_handlers.get_payment_admin_menu_keyboard
 cb_payment_admin_panel = admin_handlers.cb_payment_admin_panel
 
-@dp.message(Command("admin"))
+@dp.message(Command("admin"), F.chat.type == "private")
 async def cmd_admin(message: Message):
     user_id = message.from_user.id
     if is_admin(user_id):
@@ -3150,7 +3152,7 @@ async def cmd_admin(message: Message):
 # ниже — @dp.message(F.text) напрямую на dp, не через Router, см. docstring handlers/admin.py) —
 # обращения к ним из перенесённых хендлеров идут через tb.ADMIN_PENDING/tb.ADMIN_CHANNEL_POST_PREVIEW.
 
-@dp.message(F.text)
+@dp.message(F.text, F.chat.type == "private")
 async def handle_admin_pending_action(message: Message):
     admin_id = message.from_user.id
     if message.text.startswith("/"):
@@ -3238,7 +3240,10 @@ async def handle_admin_pending_action(message: Message):
         return
 
     if action == "content_search":
-        await message.answer(get_admin_content_search_text(message.text), parse_mode="HTML")
+        await message.answer(
+            get_admin_content_search_text(message.text), parse_mode="HTML",
+            reply_markup=get_admin_back_keyboard(),
+        )
         # Остаётся в ADMIN_PENDING (не удаляется) — можно искать снова следующим сообщением
         # без повторного захода в меню; выходит только через "🔙 В админ-панель" (cb_admin_panel
         # чистит ADMIN_PENDING) или другое админ-действие, которое перезапишет pending само.
@@ -3723,11 +3728,13 @@ async def handle_assistant_pending_action(message: Message):
 @dp.callback_query(F.data == "back_to_main")
 async def cb_back_to_main(callback: CallbackQuery):
     await callback.answer()
+    if callback.message.chat.type == "private" and is_admin(callback.from_user.id):
+        ADMIN_PENDING.pop(callback.from_user.id, None)
     await safe_edit_text(
         callback.message,
         get_main_menu_text(callback.from_user.id),
         parse_mode="HTML",
-        reply_markup=get_main_menu(callback.from_user.id)
+        reply_markup=get_main_menu(callback.from_user.id, private_chat=callback.message.chat.type == "private")
     )
 
 @dp.callback_query(F.data.startswith("course_menu:"))

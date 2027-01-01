@@ -31,6 +31,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import telegram_bot as tb
 from handlers import rollcall_contest
+from services import chemistry_tests
 from services.account_blocks import is_blocked, update_block
 from services.telegram_ui import escaped_text_pages
 
@@ -112,7 +113,8 @@ def get_admin_menu():
         callback_data="admin_discount_promo_confirm",
     )
     builder.button(text="📣 Анонсы", callback_data="admin_announcements_menu")
-    builder.button(text="📤 Опубликовать пост в канал", callback_data="admin_channel_post_prompt")
+    if tb.CHANNEL_ID:
+        builder.button(text="📤 Опубликовать пост в канал", callback_data="admin_channel_post_prompt")
     builder.button(
         text="🦴🔧 Техрежим Анатомии: ВКЛ (закрыта)" if tb.anatomy_maintenance_mode_enabled()
         else "🦴🔧 Техрежим Анатомии: ВЫКЛ (открыта)",
@@ -132,6 +134,7 @@ def get_admin_menu():
         text=f"🩺 Ошибки AI-провайдеров ({error_log_count})" if error_log_count else "🩺 Ошибки AI-провайдеров",
         callback_data="admin_ai_error_log",
     )
+    builder.button(text="🏠 Главное меню", callback_data="back_to_main")
     builder.adjust(1)
     return builder.as_markup()
 
@@ -478,6 +481,7 @@ async def cb_admin_card_sub(callback: CallbackQuery):
     )
 
 CONTENT_SEARCH_PER_SUBJECT_LIMIT = 5
+CONTENT_SEARCH_TOTAL_LIMIT = 22
 
 def _content_search_flat_bank(bank: dict, q: str, limit: int = CONTENT_SEARCH_PER_SUBJECT_LIMIT):
     """Общий поиск по банкам вида {номер: {"title":..., "answer":...}} — этой формы Биология
@@ -526,22 +530,41 @@ def _content_search_anatomy_exam_test(q: str, limit: int = CONTENT_SEARCH_PER_SU
                     return matches
     return matches
 
+def _content_search_chemistry_tests(q: str):
+    matches = []
+    for question_id, (group, _, question) in chemistry_tests.QUESTIONS.items():
+        fields = (question_id, question["question"], *question["options"])
+        if any(q in field.casefold() for field in fields):
+            matches.append((f'{group["title"]}, № {question_id}', question["question"]))
+            if len(matches) >= CONTENT_SEARCH_PER_SUBJECT_LIMIT:
+                break
+    return matches
+
+
+def _content_search_chemistry_tasks(q: str):
+    matches = []
+    for topic in tb.CHEMISTRY_TASKS.values():
+        for task in topic["tasks"]:
+            number = str(task["num"])
+            fields = (task["title"], task["condition"], task["answer"])
+            if q in (number, f"№{number}", f"№ {number}") or any(q in field.casefold() for field in fields):
+                matches.append((f'№ {number}, {topic["title"]}', task["title"]))
+                if len(matches) >= CONTENT_SEARCH_PER_SUBJECT_LIMIT:
+                    return matches
+    return matches
+
+
 def get_admin_content_search_text(query: str) -> str:
-    """Ищет подстроку (регистронезависимо) по нескольким банкам контента сразу — Биология,
-    Физика, Химия (билеты теории/практики), Анатомия-ТЕСТ, плюс переиспользует уже готовые
-    search_physiology()/search_operative_surgery() (те же функции, что стоят за пользовательским
-    поиском в этих двух разделах). Цель — быстро найти конкретный вопрос по жалобе пользователя
-    ("вопрос про X неправильный"), не листая раздел вручную в поисках нужной формулировки.
-    Только для чтения — сама правка контента делается как обычно, прямым редактированием JSON.
-    НЕ покрывает Химию (теория/задачи/лабы вне билетов) и Анатомию/Гистологию вне ТЕСТа — те
-    либо не имеют плоской текстовой формы, либо не были приоритетом для этого инструмента."""
+    """Поиск фразы в учебных банках для проверки материалов."""
     q = query.strip()
     if not q:
         return "⚠️ Пустой запрос — пришли слово или фразу для поиска."
-    q_lower = q.lower()
-    safe_q = tb.html.escape(q)
+    q_lower = q.casefold()
+    safe_q = escape(q[:100] + ("…" if len(q) > 100 else ""))
 
     sections = [
+        ("🧪 Химия — тесты", _content_search_chemistry_tests(q_lower)),
+        ("🧪 Химия — задачи", _content_search_chemistry_tasks(q_lower)),
         ("🧬 Биология", _content_search_flat_bank(tb.QUESTIONS, q_lower)),
         ("⚛️ Физика", _content_search_flat_bank(tb.PHYSICS_QUESTIONS, q_lower)),
         ("🧪 Химия — билеты теории", _content_search_chemistry_theory(q_lower)),
@@ -564,23 +587,31 @@ def get_admin_content_search_text(query: str) -> str:
         ))
 
     lines = [f"🔍 <b>Поиск по контенту</b>: «{safe_q}»\n{tb.DIVIDER}"]
-    total = 0
+    total = sum(len(hits) for _, hits in sections)
+    shown = 0
     for label, hits in sections:
-        if not hits:
+        if shown == CONTENT_SEARCH_TOTAL_LIMIT:
+            break
+        visible = hits[:CONTENT_SEARCH_TOTAL_LIMIT - shown]
+        if not visible:
             continue
-        total += len(hits)
         lines.append(f"\n{label}:")
-        for ref, title in hits:
-            title_short = title if len(title) <= 90 else title[:87] + "..."
-            lines.append(f"  • {ref} — {title_short}")
+        for ref, title in visible:
+            title_short = title if len(title) <= 75 else title[:74] + "…"
+            ref_text = str(ref)
+            ref_short = ref_text if len(ref_text) <= 65 else ref_text[:64] + "…"
+            lines.append(f"  • {escape(ref_short)} — {escape(title_short)}")
+        shown += len(visible)
 
     if total == 0:
         lines.append("\nНичего не найдено ни в одном разделе.")
     else:
         lines.append(
-            f"\n{tb.DIVIDER}\nВсего найдено: {total} (до {CONTENT_SEARCH_PER_SUBJECT_LIMIT} на раздел). "
-            "Открой нужный вопрос как обычно в боте, чтобы посмотреть его целиком."
+            f"\n{tb.DIVIDER}\nПоказано: {shown} (до {CONTENT_SEARCH_PER_SUBJECT_LIMIT} на раздел). "
+            "Открой нужный вопрос в учебном разделе, чтобы посмотреть его целиком."
         )
+        if shown < total:
+            lines.append("Для остальных результатов уточни запрос.")
     return "\n".join(lines)
 
 @router.callback_query(F.data == "admin_content_search_prompt")
@@ -593,7 +624,7 @@ async def cb_admin_content_search_prompt(callback: CallbackQuery):
     await tb.safe_edit_text(
         callback.message,
         "🔍 <b>Поиск по контенту</b>\n\nПришли слово или фразу — поищу по вопросам Биологии, "
-        "Физики, билетам Химии, тестовому банку Анатомии, Физиологии и Оперативной хирургии. "
+        "Физики, тестам, задачам и билетам Химии, тестовому банку Анатомии, Физиологии и Оперативной хирургии. "
         "Можно искать сколько угодно раз подряд, не возвращаясь в меню.",
         parse_mode="HTML",
         reply_markup=get_admin_back_keyboard()
@@ -601,7 +632,7 @@ async def cb_admin_content_search_prompt(callback: CallbackQuery):
 
 @router.callback_query(F.data == "admin_panel")
 async def cb_admin_panel(callback: CallbackQuery):
-    if not tb.is_admin(callback.from_user.id):
+    if not tb.is_admin(callback.from_user.id) or callback.message is None or callback.message.chat.type != "private":
         await callback.answer()
         return
     await callback.answer()
