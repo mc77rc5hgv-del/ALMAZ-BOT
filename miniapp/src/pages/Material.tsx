@@ -30,6 +30,7 @@ function LessonPage() {
   const { subjectId = "", sectionId = "", materialId = "1" } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const mediaScope = useRef<HTMLDivElement>(null);
   const delivery = useRef({material: "", id: ""});
   const deliveryMaterial = `${subjectId}/${sectionId}/${materialId}`;
   const needsTelegramSession = isRealBackedSubject(subjectId) && !hasContentSession();
@@ -40,6 +41,11 @@ function LessonPage() {
     enabled: !needsTelegramSession,
   });
   useTelegramBackButton(() => {
+    const viewer = mediaScope.current?.querySelector<HTMLDialogElement>("dialog[open]");
+    if (viewer) {
+      viewer.close();
+      return;
+    }
     const material = materialQuery.data;
     navigate(material?.groupId
       ? `/subjects/${subjectId}/sections/${sectionId}/groups/${material.groupId}`
@@ -174,7 +180,7 @@ function LessonPage() {
   const total = material.totalInSection;
   const isChemistryTask = subjectId === "chemistry" && sectionId === "tasks";
   const mediaList = material.media?.length ? (
-    <div className={styles.mediaList}>
+    <div className={styles.mediaList} ref={mediaScope}>
       {material.media.map((m, i) => (
         <figure key={m.url} className={styles.figure}>
           <AuthenticatedImage src={m.url} alt={m.caption || `Иллюстрация ${i + 1}`} className={styles.media} />

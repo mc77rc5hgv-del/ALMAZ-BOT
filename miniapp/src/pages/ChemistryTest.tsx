@@ -133,7 +133,7 @@ export function ChemistryTestPage({ groupId, firstId }: { groupId?: string; firs
   const illustration = question.media?.[0];
 
   return (
-    <div className={`screen ${styles.quizScreen}`}>
+    <div className={`screen ${styles.quizScreen} ${styles.chemistryQuiz}`}>
       <div className={styles.quizTop}>
         <div className={styles.quizMeta}><span>{group.title}</span><strong>{position + 1} / {total}</strong></div>
         <ProgressBar percent={(graded.length / total) * 100} color="var(--academic-blue)" label="Прогресс теста" />

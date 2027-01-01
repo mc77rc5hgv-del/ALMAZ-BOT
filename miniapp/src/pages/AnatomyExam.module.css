@@ -210,6 +210,26 @@
 .optionWrong .optionLetter { color: #fff; background: var(--danger); }
 .optionMuted { opacity: .58; }
 
+.chemistryQuiz {
+  --success: #08624c;
+  --danger: #ab183c;
+}
+
+:global(:root[data-theme="dark"]) .chemistryQuiz {
+  --success: #8ae8bd;
+  --danger: #ffb6c4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .chemistryQuiz {
+    --success: #8ae8bd;
+    --danger: #ffb6c4;
+  }
+}
+
+.chemistryQuiz .optionCorrect .optionLetter,
+.chemistryQuiz .optionWrong .optionLetter { color: var(--surface); }
+
 .answerPanel {
   display: flex;
   flex-direction: column;
