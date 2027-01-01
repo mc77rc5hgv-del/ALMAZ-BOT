@@ -835,7 +835,7 @@ def get_group(
         if section_id == static_content.CHEMISTRY_TASKS_SECTION_ID:
             if group_id not in tb.CHEMISTRY_TASKS:
                 raise HTTPException(status_code=404, detail=f"тема {group_id!r} не найдена в задачах по химии")
-            _check_chemistry_access(tb, user_id)
+            _check_chemistry_access(tb, user_id, section_id)
         elif section_id == chemistry_tests.SECTION_ID:
             _check_chemistry_access(tb, user_id, section_id)
         elif section_id == static_content.CHEMISTRY_THEORY_TICKETS_SECTION_ID:

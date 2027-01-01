@@ -12,6 +12,7 @@ from datetime import datetime
 
 import telegram_bot as tb
 from deployment import BOT_USERNAME, telegram_url
+from services.miniapp_policy import public_launch
 
 
 def _msk_deadline(year: int, month: int, day: int) -> float:
@@ -532,7 +533,12 @@ GATED_CALLBACKS_CHEMISTRY = {
 GATED_PREFIXES_CHEMISTRY = (
     "chem_theory:", "chemtask_topic:", "chemtask_formulas:", "chemtask_list:", "chemtask_show:",
     "lab:", "lab_exp:", "lab_calc:", "lab_summary:", "lab_review:",
-    "chem_theory_ticket:", "chem_theory_q:", "chem_practice_ticket:", "chemtest:",
+    "chem_theory_ticket:", "chem_theory_q:", "chem_practice_ticket:", "chemtest:", "chemtask_media:",
+)
+
+PUBLIC_CHEMISTRY_CALLBACKS = {"menu_chemistry", "chemistry_tasks", "download_chemistry_tasks", "chemtest"}
+PUBLIC_CHEMISTRY_PREFIXES = (
+    "chemtask_topic:", "chemtask_formulas:", "chemtask_list:", "chemtask_show:", "chemtask_media:", "chemtest:",
 )
 
 GATED_CALLBACKS = GATED_CALLBACKS_BIOLOGY | GATED_CALLBACKS_PHYSICS | GATED_CALLBACKS_CHEMISTRY
@@ -541,6 +547,8 @@ GATED_PREFIXES = GATED_PREFIXES_BIOLOGY + GATED_PREFIXES_PHYSICS + GATED_PREFIXE
 def get_gated_subject(data: str) -> str | None:
     """Возвращает 'biology'/'physics'/'chemistry', если callback относится к одному из закрытых
     разделов, иначе None (раздел не гейтится вообще)."""
+    if public_launch() and (data in PUBLIC_CHEMISTRY_CALLBACKS or data.startswith(PUBLIC_CHEMISTRY_PREFIXES)):
+        return None
     if data in GATED_CALLBACKS_BIOLOGY or data.startswith(GATED_PREFIXES_BIOLOGY):
         return "biology"
     if data in GATED_CALLBACKS_PHYSICS or data.startswith(GATED_PREFIXES_PHYSICS):

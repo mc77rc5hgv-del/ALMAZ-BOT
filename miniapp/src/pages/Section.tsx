@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchLearningState, fetchSection, fetchSubjectDetail, hasContentSession } from "../lib/api";
 import { ApiError } from "../lib/apiClient";
-import { formatMaterialCount, formatQuestionCount } from "../lib/format";
+import { formatMaterialCount, formatQuestionCount, formatTaskCount } from "../lib/format";
 import { hapticSelection, useTelegramBackButton } from "../lib/telegram";
 import { PressableCard } from "../components/Card";
 import { Icon } from "../components/Icon";
@@ -77,13 +77,19 @@ export function SectionPage() {
   const section = sectionQuery.data;
 
   if (section.kind === "grouped") {
-    const formatCount = subjectId === "chemistry" && sectionId === "tests" ? formatQuestionCount : formatMaterialCount;
+    const isChemistryTasks = subjectId === "chemistry" && sectionId === "tasks";
+    const formatCount = subjectId === "chemistry" && sectionId === "tests"
+      ? formatQuestionCount : formatMaterialCount;
+    const groupCountLabel = (count: number) => isChemistryTasks ? formatTaskCount(count - 1) : formatCount(count);
+    const meta = isChemistryTasks
+      ? formatTaskCount(section.groups.reduce((total, group) => total + group.itemCount - 1, 0))
+      : sectionRef?.itemCount ? formatCount(sectionRef.itemCount) : undefined;
     return (
       <div className="screen">
         <PageHeader
           eyebrow={subjectQuery.data?.title}
           title={sectionRef?.title ?? "Разделы"}
-          meta={sectionRef?.itemCount ? formatCount(sectionRef.itemCount) : undefined}
+          meta={meta}
         />
         {!section.groups.length && <StateMessage title="Материалы пока не добавлены" />}
         <div className={styles.list} role="list">
@@ -105,7 +111,7 @@ export function SectionPage() {
               <div className={styles.rowCopy}>
                 <div className={styles.rowTitle}>{group.title}</div>
                 <div className={styles.rowMeta}>
-                  {group.locked ? (group.lockedReason ?? "Доступно по подписке") : formatCount(group.itemCount)}
+                  {group.locked ? (group.lockedReason ?? "Доступно по подписке") : groupCountLabel(group.itemCount)}
                 </div>
               </div>
               <Icon icon={ChevronRight} size={18} color="var(--ink-secondary)" />

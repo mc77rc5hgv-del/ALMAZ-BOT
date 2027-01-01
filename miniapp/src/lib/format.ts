@@ -20,6 +20,12 @@ export function formatQuestionCount(count: number): string {
   return `${count} ${word}`;
 }
 
+export function formatTaskCount(count: number): string {
+  const form = russianPlural.select(count);
+  const word = form === "one" ? "задача" : form === "few" ? "задачи" : "задач";
+  return `${count} ${word}`;
+}
+
 /** 1 день, 2 дня, 5 дней, 11 дней. */
 export function formatDayCount(count: number): string {
   const mod100 = Math.abs(count) % 100;

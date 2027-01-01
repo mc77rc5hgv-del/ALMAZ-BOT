@@ -216,9 +216,9 @@ function LessonPage() {
   return (
     <div className={`screen ${styles.materialScreen}`}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>
-          Тема {order} из {total}
-        </span>
+        {(subjectId !== "chemistry" || sectionId !== "tasks") && (
+          <span className={styles.eyebrow}>Тема {order} из {total}</span>
+        )}
         <h1 className={styles.title}>{material.title}</h1>
         <div className={styles.actions}>
           <button

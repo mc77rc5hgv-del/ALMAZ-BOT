@@ -4,7 +4,7 @@ import { ChevronRight, Layers, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchGroup, fetchLearningState, fetchSubjectDetail, hasContentSession } from "../lib/api";
-import { formatMaterialCount } from "../lib/format";
+import { formatMaterialCount, formatTaskCount } from "../lib/format";
 import { ApiError } from "../lib/apiClient";
 import { hapticSelection, useTelegramBackButton } from "../lib/telegram";
 import { PressableCard } from "../components/Card";
@@ -86,6 +86,11 @@ function MaterialGroupPage() {
   }
 
   const group = groupQuery.data;
+  const isChemistryTasks = subjectId === "chemistry" && sectionId === "tasks";
+  const itemCount = group.items.length;
+  const meta = isChemistryTasks
+    ? formatTaskCount(Math.max(0, itemCount - 1))
+    : itemCount ? formatMaterialCount(itemCount) : undefined;
   const visibleItems = group.items.slice(0, visibleCount);
   const headings = new Map(group.sections?.filter((section) => section.items.length).map((section) => [section.items[0].id, section.title]));
 
@@ -94,7 +99,7 @@ function MaterialGroupPage() {
       <PageHeader
         eyebrow={[subjectQuery.data?.title, sectionTitle].filter(Boolean).join(" · ") || undefined}
         title={group.title}
-        meta={group.items.length ? formatMaterialCount(group.items.length) : undefined}
+        meta={meta}
       />
       {group.subgroups?.map((subgroup) => (
         <PressableCard key={subgroup.id} className={styles.row} onClick={() => {
@@ -113,7 +118,7 @@ function MaterialGroupPage() {
           <Fragment key={item.id}>
           {headings.has(item.id) && <h2 className={styles.sectionHeading}>{headings.get(item.id)}</h2>}
           <MaterialRow
-            order={item.order}
+            order={isChemistryTasks ? undefined : item.order}
             title={item.title}
             done={done}
             onOpen={() => navigate(`/materials/${subjectId}/${sectionId}/${item.id}`)}

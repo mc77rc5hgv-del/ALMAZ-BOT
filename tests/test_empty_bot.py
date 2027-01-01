@@ -26,6 +26,8 @@ async def check():
             "anatomy_root", "histology_menu", "oh:menu", "phys:menu", "dyn_c:1",
             "subscription_menu", "badges:menu", "random_ticket", "physics_test",
             "chemistry_labs", "anatomy_menu", "histology_test_start",
+            "chemistry_tasks", "chemtask_topic:1", "chemtask_formulas:1",
+            "chemtask_list:1", "chemtask_show:1:9", "chemtask_media:1:9",
             "chemtest", "chemtest:g:1-21", "chemtest:g:thermodynamics-kinetics", "chemtest:q:1-1",
         )
         for i, action in enumerate(actions, 2):
@@ -38,6 +40,16 @@ async def check():
                 },
             }))
             assert requests, action
+            if action == "chemistry_tasks":
+                markup = next(request.reply_markup for request in requests if getattr(request, "reply_markup", None))
+                buttons = [button for row in markup.inline_keyboard for button in row]
+                assert sum(button.callback_data.startswith("chemtask_topic:") for button in buttons) == 8
+            if action == "chemtask_show:1:9":
+                text = next(request.text for request in requests if getattr(request, "text", None))
+                assert all(f"<b>{label}</b>" in text for label in ("Условие", "Алгоритм", "Решение", "Ответ"))
+                assert "807,60 °C" in text
+            if action == "chemtask_media:1:9":
+                assert any(getattr(request, "photo", None) for request in requests)
             if action == "chemtest":
                 markup = next(request.reply_markup for request in requests if getattr(request, "reply_markup", None))
                 buttons = [button for row in markup.inline_keyboard for button in row]

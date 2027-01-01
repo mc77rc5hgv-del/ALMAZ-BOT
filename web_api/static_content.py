@@ -17,9 +17,9 @@ material[], БЕЗ флеш-карточек/сопоставления/мнем
 хирургии), «Гистология» (71 препарат в 5 диагностиках — реальный протокол описания + реальные
 микрофото, БЕЗ картиночного тренажёра "Найди препарат"), «Биология» (40 билетов по 3 вопроса +
 185 вопросов зачёта — БЕЗ флеш-карточек, это тот же QUESTIONS-банк в другом режиме показа у бота,
-не отдельный контент), «Химия» (16 тем теории + 15 тем задач (60 задач + 15 карточек "формулы и
-алгоритм") + 6 лабораторных + 11 билетов теории (22 вопроса) + 12 билетов практики — все пять
-реальных банков бота) и «Физика» (186 вопросов тестовой части + 60 вопросов "на 4/5" + 13 доп.
+не отдельный контент), «Химия» (теория, тесты, задачи с разборами и справочными карточками,
+лабораторные, билеты теории и практики) и «Физика» (186 вопросов тестовой части +
+60 вопросов "на 4/5" + 13 доп.
 вопросов от преподавателей (часть — с картинкой) + 9 тем задач (49 задач + 9 карточек формул) + 8
 билетов с задачами (40 задач) + 30 билетов теории (60 вопросов) + 23 тестовых билета (МСQ-блок +
 задачи "Часть 2", как их же и показывает бот одним сообщением — см. handlers/physics.py — а не
@@ -40,7 +40,7 @@ _biology_access_ok/_chemistry_*_access/_physics_access там), у которо�
 import posixpath
 from html import escape
 
-from services import chemistry_tests
+from services import chemistry_tasks, chemistry_tests
 from .content import ContentNotFoundError
 
 PHYSIOLOGY_ID = "physiology"
@@ -59,7 +59,7 @@ HISTOLOGY_SECTION_ID = "specimens"
 BIOLOGY_TICKETS_SECTION_ID = "tickets"
 BIOLOGY_QUESTIONS_SECTION_ID = "questions"
 CHEMISTRY_THEORY_SECTION_ID = "theory"
-CHEMISTRY_TASKS_SECTION_ID = "tasks"
+CHEMISTRY_TASKS_SECTION_ID = chemistry_tasks.SECTION_ID
 CHEMISTRY_LABS_SECTION_ID = "labs"
 CHEMISTRY_THEORY_TICKETS_SECTION_ID = "theory_tickets"
 CHEMISTRY_PRACTICE_TICKETS_SECTION_ID = "practice_tickets"
@@ -1150,7 +1150,7 @@ def _chemistry_tasks_group_items(topic_key: str, topic: dict) -> list[dict]:
     items.extend(
         {
             "id": _chemistry_task_item_id(topic_key, task["num"]),
-            "title": task["title"],
+            "title": chemistry_tasks.task_title(task),
             "order": index + 2,
             "total": total,
         }
@@ -1179,26 +1179,28 @@ def _chemistry_theory_material(theory: dict, item_id: str) -> dict:
     }
 
 
+def _chemistry_labeled_html(entry: dict, fields: tuple) -> str:
+    return "\n".join(
+        f"<h3>{label}</h3>" + "".join(f"<p>{escape(line)}</p>" for line in entry[key].splitlines())
+        for key, label in fields
+        if entry.get(key)
+    )
+
+
 def _chemistry_formulas_html(topic: dict) -> str:
-    parts = []
-    intro = str(topic.get("intro", "")).strip()
-    if intro:
-        parts.append(f"<p>{escape(intro)}</p>")
-    formulas = str(topic.get("formulas", "")).strip()
-    if formulas:
-        parts.append(f"<p>{formulas}</p>")
-    return "\n".join(parts)
+    return f"<p>{escape(topic['intro'])}</p>\n" + _chemistry_labeled_html(topic, chemistry_tasks.TOPIC_FIELDS)
 
 
 def _chemistry_task_html(task: dict) -> str:
-    parts = []
-    condition = str(task.get("condition", "")).strip()
-    if condition:
-        parts.append(f"<p><strong>Условие:</strong> {escape(condition)}</p>")
-    solution = str(task.get("solution", "")).strip()
-    if solution:
-        parts.append(f"<p>{solution}</p>")
-    return "\n".join(parts)
+    fields = chemistry_tasks.TASK_FIELDS
+    condition = _chemistry_labeled_html(task, fields[:1])
+    guidance = _chemistry_labeled_html(task, fields[1:3])
+    solution = _chemistry_labeled_html(task, fields[3:])
+    return (
+        f"{condition}\n"
+        f"<details><summary>Формулы и алгоритм</summary>{guidance}</details>\n"
+        f"<details><summary>Показать решение и ответ</summary>{solution}</details>"
+    )
 
 
 def _chemistry_tasks_material(tasks: dict, item_id: str) -> dict:
@@ -1207,22 +1209,19 @@ def _chemistry_tasks_material(tasks: dict, item_id: str) -> dict:
         for index, item in enumerate(items):
             if item["id"] != item_id:
                 continue
-            is_formulas = index == 0
-            content_html = (
-                _chemistry_formulas_html(topic) if is_formulas
-                else _chemistry_task_html(topic["tasks"][index - 1])
-            )
+            task = topic["tasks"][index - 1] if index else None
+            content_html = _chemistry_task_html(task) if task else _chemistry_formulas_html(topic)
             return {
                 "id": item_id,
                 "title": item["title"],
                 "content_html": content_html,
-                "sources": [],
+                "sources": [task["source"]] if task and task.get("source") else [],
                 "order": item["order"],
                 "total": item["total"],
                 "group_id": topic_key,
                 "prev_id": items[index - 1]["id"] if index > 0 else None,
                 "next_id": items[index + 1]["id"] if index + 1 < len(items) else None,
-                "media": [],
+                "media": task.get("media", []) if task else [],
             }
     raise ContentNotFoundError(f"задача {item_id!r} не найдена в химии")
 

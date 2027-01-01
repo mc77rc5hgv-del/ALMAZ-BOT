@@ -24,7 +24,7 @@ from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.dispatcher.event.bases import SkipHandler
 from docx import Document as DocxDocument
-from docx.shared import Pt
+from docx.shared import Inches, Pt
 
 from ai import prompts as ai_prompts
 from ai import rag as ai_rag
@@ -46,6 +46,7 @@ from ai.vision import resize_image as resize_image_for_ai
 from handlers import rollcall_contest
 from repositories import knowledge
 from deployment import ADMIN_IDS, CHANNEL_ID, SUPPORT_URL, telegram_url
+from services import chemistry_tasks
 from services.account_blocks import AccountDeliveryBlocked, BLOCKED_MESSAGE, is_blocked
 from services.rollcall_contest import is_configured as rollcall_contest_configured
 
@@ -1856,8 +1857,7 @@ def add_labeled_field(doc, label: str, value: str) -> None:
     add_html_paragraphs(doc, value)
 
 def add_topic_block(doc, topic: dict) -> None:
-    """Общий для physics_tasks.json и chemistry_tasks.json блок темы: заголовок, вступление,
-    формулы/алгоритм и разобранные задачи."""
+    """Блок темы задач по физике с формулами, алгоритмом и решениями."""
     doc.add_heading(topic["title"], level=2)
     if topic.get("intro"):
         add_html_paragraphs(doc, topic["intro"])
@@ -1968,7 +1968,18 @@ def build_chemistry_labs_file() -> BufferedInputFile:
 def build_chemistry_tasks_file() -> BufferedInputFile:
     def fill(doc):
         for topic in CHEMISTRY_TASKS.values():
-            add_topic_block(doc, topic)
+            doc.add_heading(topic["title"], level=1)
+            doc.add_paragraph(topic["intro"])
+            for key, label in chemistry_tasks.TOPIC_FIELDS:
+                add_labeled_field(doc, label, topic[key])
+            for task in topic["tasks"]:
+                doc.add_heading(chemistry_tasks.task_title(task), level=2)
+                for key, label in chemistry_tasks.TASK_FIELDS:
+                    add_labeled_field(doc, label, task[key])
+                for media in task.get("media", []):
+                    doc.add_picture(media["path"], width=Inches(6))
+                    doc.add_paragraph(media["caption"], style="Caption")
+                doc.add_paragraph(task["source"], style="Caption")
     return build_docx_file("Химия — все задачи", fill)
 
 # ==================== КЛАВИАТУРЫ ====================
@@ -2751,7 +2762,7 @@ def get_labs_keyboard():
 def get_chemistry_tasks_topics_keyboard():
     builder = InlineKeyboardBuilder()
     for num, topic in sorted(CHEMISTRY_TASKS.items(), key=lambda x: int(x[0])):
-        builder.button(text=f"📂 {topic['title']}", callback_data=f"chemtask_topic:{num}")
+        builder.button(text=f"{topic['title']} · {len(topic['tasks'])}", callback_data=f"chemtask_topic:{num}")
     builder.adjust(1)
     builder.row(InlineKeyboardButton(text="🔙 Назад", callback_data="menu_chemistry"))
     return builder.as_markup()
@@ -2773,7 +2784,7 @@ def get_chemistry_task_list_keyboard(topic_num: str):
     builder = InlineKeyboardBuilder()
     topic = CHEMISTRY_TASKS[topic_num]
     for task in topic["tasks"]:
-        builder.button(text=f"📝 Задача {task['num']}", callback_data=f"chemtask_show:{topic_num}:{task['num']}")
+        builder.button(text=chemistry_tasks.task_title(task), callback_data=f"chemtask_show:{topic_num}:{task['num']}")
     builder.adjust(1)
     builder.row(InlineKeyboardButton(text="🔙 Назад", callback_data=f"chemtask_topic:{topic_num}"))
     return builder.as_markup()
@@ -2783,6 +2794,8 @@ def get_chemistry_task_detail_keyboard(topic_num: str, task_num: int):
     tasks = CHEMISTRY_TASKS[topic_num]["tasks"]
     nums = [t["num"] for t in tasks]
     idx = nums.index(task_num)
+    if tasks[idx].get("media"):
+        builder.row(InlineKeyboardButton(text="📈 Открыть график", callback_data=f"chemtask_media:{topic_num}:{task_num}"))
     nav = []
     if idx > 0:
         nav.append(InlineKeyboardButton(text="⬅️ Предыдущая", callback_data=f"chemtask_show:{topic_num}:{nums[idx-1]}"))

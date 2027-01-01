@@ -23,7 +23,7 @@ def test_new_student_can_browse_subjects_and_take_chemistry_tests():
     subjects = get("subjects")
     assert len(subjects) == 11
     for subject in subjects:
-        assert subject["total_items"] == (313 if subject["id"] == "chemistry" else 0)
+        assert subject["total_items"] == (411 if subject["id"] == "chemistry" else 0)
         detail = get(f"subjects/{subject['id']}")
         assert detail["sections"]
         for section in detail["sections"]:
@@ -31,6 +31,9 @@ def test_new_student_can_browse_subjects_and_take_chemistry_tests():
             if subject["id"] == "chemistry" and section["id"] == "tests":
                 assert section["item_count"] == 313
                 assert [group["item_count"] for group in items["groups"]] == [49, 58, 37, 41, 68, 37, 23]
+            elif subject["id"] == "chemistry" and section["id"] == "tasks":
+                assert section["item_count"] == 98
+                assert len(items["groups"]) == 8
             else:
                 assert section["item_count"] == 0
                 assert not items.get("items") and not items.get("groups")
@@ -93,7 +96,7 @@ def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypa
 
     access = get("access/chemistry").json()
     assert access["subscription_required"] and not access["can_open_subject"]
-    assert access["public_section_ids"] == ["tests"]
+    assert access["public_section_ids"] == ["tests", "tasks"]
     assert get("subjects/chemistry/sections/theory").status_code == 403
     assert get("subjects/biology/sections/tickets").status_code == 403
 
@@ -109,3 +112,25 @@ def test_public_chemistry_quiz_is_available_without_full_subject_access(monkeypa
     answer = client.post("/api/v1/materials/chemistry/tests/1-1/answer",
                          headers=headers, json={"selected_index": 4})
     assert answer.status_code == 200 and answer.json()["correct"]
+
+    section = get("subjects/chemistry/sections/tasks")
+    assert section.status_code == 200
+    task_groups = section.json()["groups"]
+    assert len(task_groups) == 8 and all(not group["locked"] for group in task_groups)
+    numbers = []
+    for theme in task_groups:
+        group = get(f"subjects/chemistry/sections/tasks/groups/{theme['id']}")
+        assert group.status_code == 200
+        reference, *tasks = group.json()["items"]
+        html = get(f"materials/chemistry/tasks/{reference['id']}").json()["content_html"]
+        assert "<h3>Формулы и правила</h3>" in html and "<h3>Алгоритм</h3>" in html
+        for item in tasks:
+            numbers.append(int(item["id"].split("_")[1]))
+            material = get(f"materials/chemistry/tasks/{item['id']}")
+            assert material.status_code == 200
+            html = material.json()["content_html"]
+            for heading in ("Условие", "Формулы и правила", "Алгоритм", "Решение", "Ответ"):
+                assert f"<h3>{heading}</h3>" in html
+    assert sorted(numbers) == list(range(1, 91))
+    graph = get("materials/chemistry/tasks/1_9/media/0")
+    assert graph.status_code == 200 and graph.content.startswith(b"\x89PNG")

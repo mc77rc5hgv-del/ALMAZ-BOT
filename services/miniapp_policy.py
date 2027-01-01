@@ -1,7 +1,8 @@
-"""Shared launch policy. Public entry never bypasses subject entitlements."""
+"""Shared launch policy for public sections and subscription content."""
 import os
 from datetime import datetime, timezone
 
+from services.chemistry_tasks import SECTION_ID as CHEMISTRY_TASKS
 from services.chemistry_tests import SECTION_ID as CHEMISTRY_TESTS
 from services.content_access import ANATOMY_MAINTENANCE_NOTICE, EXAM_TRIAL_CLOSED, anatomy_maintenance_active, can_visit
 from services.miniapp_testers import has_test_access
@@ -14,7 +15,7 @@ def public_launch():
 
 
 def public_section_ids(subject):
-    return (CHEMISTRY_TESTS,) if subject == 'chemistry' and public_launch() else ()
+    return (CHEMISTRY_TESTS, CHEMISTRY_TASKS) if subject == 'chemistry' and public_launch() else ()
 
 
 def promo_active(tb):

@@ -18,7 +18,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inpu
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import telegram_bot as tb
-from services import chemistry_tests
+from services import chemistry_tasks, chemistry_tests
 from services.telegram_ui import safe_delete_message
 
 router = Router()
@@ -356,9 +356,10 @@ async def cb_chem_practice_ticket(callback: CallbackQuery):
 @router.callback_query(F.data == "chemistry_tasks")
 async def cb_chemistry_tasks(callback: CallbackQuery):
     await callback.answer()
+    total = sum(len(topic["tasks"]) for topic in tb.CHEMISTRY_TASKS.values())
     await tb.safe_edit_text(
         callback.message,
-        f"📝 <b>Задачи по химии</b>\n{tb.DIVIDER}\n\nВыбери тему:",
+        f"📝 <b>Задачи по химии</b>\n{tb.DIVIDER}\n\nВсего задач: {total}. Выбери тему.",
         parse_mode="HTML",
         reply_markup=tb.get_chemistry_tasks_topics_keyboard()
     )
@@ -372,9 +373,9 @@ async def cb_chemtask_topic(callback: CallbackQuery):
         await callback.answer("Тема не найдена", show_alert=True)
         return
     text = (
-        f"📂 <b>{topic['title']}</b>\n{tb.DIVIDER}\n\n"
-        f"{topic.get('intro', '')}\n\n"
-        f"Всего типовых задач: {len(topic['tasks'])}"
+        f"📂 <b>{escape(topic['title'])}</b>\n{tb.DIVIDER}\n\n"
+        f"{escape(topic.get('intro', ''))}\n\n"
+        f"Задач в теме: {len(topic['tasks'])}"
     )
     await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=tb.get_chemistry_task_topic_keyboard(topic_num))
 
@@ -386,7 +387,9 @@ async def cb_chemtask_formulas(callback: CallbackQuery):
     if not topic:
         await callback.answer("Тема не найдена", show_alert=True)
         return
-    text = f"📂 <b>{topic['title']}</b>\n{tb.DIVIDER}\n\n{topic['formulas']}"
+    parts = [f"📂 <b>{escape(topic['title'])}</b>\n{tb.DIVIDER}"]
+    parts.extend(f"<b>{label}</b>\n{escape(topic[key])}" for key, label in chemistry_tasks.TOPIC_FIELDS)
+    text = "\n\n".join(parts)
     await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=tb.get_chemistry_formulas_keyboard(topic_num))
 
 @router.callback_query(F.data.startswith("chemtask_list:"))
@@ -400,25 +403,37 @@ async def cb_chemtask_list(callback: CallbackQuery):
     text = f"📋 <b>{topic['title']} — список задач</b>\n{tb.DIVIDER}\n\nВыбери задачу:"
     await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=tb.get_chemistry_task_list_keyboard(topic_num))
 
-@router.callback_query(F.data.startswith("chemtask_show:"))
+def _find_chemistry_task(topic_num: str, task_num: int):
+    tasks = tb.CHEMISTRY_TASKS.get(topic_num, {}).get("tasks", [])
+    return next((task for task in tasks if task["num"] == task_num), None)
+
+
+@router.callback_query(F.data.regexp(r"^chemtask_show:\d+:\d+$"))
 async def cb_chemtask_show(callback: CallbackQuery):
-    await callback.answer()
     _, topic_num, task_num_s = callback.data.split(":")
     task_num = int(task_num_s)
-    topic = tb.CHEMISTRY_TASKS.get(topic_num)
-    if not topic:
-        await callback.answer("Тема не найдена", show_alert=True)
-        return
-    task = next((t for t in topic["tasks"] if t["num"] == task_num), None)
+    task = _find_chemistry_task(topic_num, task_num)
     if not task:
         await callback.answer("Задача не найдена", show_alert=True)
         return
-    text = (
-        f"📝 <b>Задача №{task['num']}</b> — {task.get('title', '')}\n{tb.DIVIDER}\n\n"
-        f"<b>Условие:</b>\n<i>{task['condition']}</i>\n\n"
-        f"<b>Решение:</b>\n{task['solution']}"
-    )
+    await callback.answer()
+    parts = [f"📝 <b>{escape(chemistry_tasks.task_title(task))}</b>\n{tb.DIVIDER}"]
+    parts.extend(f"<b>{label}</b>\n{escape(task[key])}" for key, label in chemistry_tasks.TASK_FIELDS)
+    parts.append(f"<i>{escape(task['source'])}</i>")
+    text = "\n\n".join(parts)
     await tb.safe_edit_text(callback.message, text, parse_mode="HTML", reply_markup=tb.get_chemistry_task_detail_keyboard(topic_num, task_num))
+
+
+@router.callback_query(F.data.regexp(r"^chemtask_media:\d+:\d+$"))
+async def cb_chemtask_media(callback: CallbackQuery):
+    _, topic_num, task_num = callback.data.split(":")
+    task = _find_chemistry_task(topic_num, int(task_num))
+    if not task or not task.get("media") or not isinstance(callback.message, Message):
+        await callback.answer("Иллюстрация не найдена", show_alert=True)
+        return
+    await callback.answer()
+    for media in task["media"]:
+        await callback.message.answer_photo(FSInputFile(media["path"]), caption=media["caption"])
 
 # ==================== ХИМИЯ - ЛАБОРАТОРНЫЕ РАБОТЫ ====================
 @router.callback_query(F.data == "chemistry_labs")
